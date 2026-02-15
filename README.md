@@ -60,9 +60,9 @@ Designers are in-store staff who use the application to visualise customer room 
 - Apply shading and colour changes
 - Save, edit, and delete designs
 
-### Admin (Optional – Innovation Feature)
+### Admin
 
-If implemented, Admin users can:
+Admin users can:
 
 - Manage designer accounts
 - View all stored designs
