@@ -1,0 +1,37 @@
+import mongoose from "mongoose";
+
+const DesignSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    name: {
+      type: String,
+      required: [true, "Please provide a name for this design."],
+    },
+    roomConfig: {
+      width: { type: Number, required: true },
+      length: { type: Number, required: true },
+      shape: { type: String, default: "rectangle" },
+      color: { type: String, default: "#ffffff" },
+    },
+    furnitureLayout: [
+      {
+        id: String,
+        itemId: String,
+        position: { x: Number, y: Number, z: Number },
+        rotation: { x: Number, y: Number, z: Number },
+        scale: { x: Number, y: Number, z: Number },
+        color: String,
+      },
+    ],
+    thumbnail: {
+      type: String,
+    },
+  },
+  { timestamps: true },
+);
+
+export default mongoose.models.Design || mongoose.model("Design", DesignSchema);
