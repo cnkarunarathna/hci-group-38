@@ -1,8 +1,8 @@
-# 🪑 Furniture Room Designer & Visualisation System
+# Furniture Room Designer & Visualisation System
 
 (PUSL3122 – HCI, Computer Graphics & Visualisation Coursework 2025–26)
 
-## 📌 Project Overview
+## Project Overview
 
 This project is a web-based **Furniture Room Design & Visualisation Application** developed as part of the PUSL3122 – HCI, Computer Graphics and Visualisation module.
 
@@ -18,7 +18,7 @@ The project demonstrates:
 
 ---
 
-## 🎯 Project Scope
+## Project Scope
 
 ### In Scope
 
@@ -43,9 +43,9 @@ _This system is intended as a design visualisation tool, not a commercial sales 
 
 ---
 
-## 👥 User Roles
+## User Roles
 
-### 1️⃣ Designer (Primary Role)
+### Designer (Primary Role)
 
 Designers are in-store staff who use the application to visualise customer room designs.
 **Capabilities:**
@@ -60,7 +60,7 @@ Designers are in-store staff who use the application to visualise customer room 
 - Apply shading and colour changes
 - Save, edit, and delete designs
 
-### 2️⃣ Admin (Optional – Innovation Feature)
+### Admin (Optional – Innovation Feature)
 
 If implemented, Admin users can:
 
@@ -71,7 +71,7 @@ If implemented, Admin users can:
 
 ---
 
-## 🖥️ System Architecture
+## System Architecture
 
 ### Frontend
 
@@ -98,7 +98,7 @@ If implemented, Admin users can:
 
 ---
 
-## 🎨 Graphics Implementation
+## Graphics Implementation
 
 ### 2D Rendering
 
@@ -121,7 +121,7 @@ If implemented, Admin users can:
 
 ---
 
-## 🧠 HCI & Usability Considerations
+## HCI & Usability Considerations
 
 The system design follows key HCI principles:
 
@@ -149,15 +149,15 @@ The system design follows key HCI principles:
 
 ---
 
-## 🚀 Key Features
+## Key Features
 
-### 🏠 Room Configuration
+### Room Configuration
 
 - Input width and height
 - Choose predefined shapes
 - Apply colour scheme
 
-### 🪑 Furniture Manipulation
+### Furniture Manipulation
 
 - Add chairs and tables
 - Drag & drop placement
@@ -165,33 +165,33 @@ The system design follows key HCI principles:
 - Snap-to-grid (optional)
 - Live dimension labels (optional)
 
-### 🎨 Appearance Controls
+### Appearance Controls
 
 - Change furniture colours
 - Change entire room colour scheme
 - Apply shading (global or selective)
 
-### 📐 2D Editor
+### 2D Editor
 
 - Visual layout representation
 - Real-time object updates
 - Layer management (optional enhancement)
 
-### 🧊 3D Viewer
+### 3D Viewer
 
 - Interactive 3D scene
 - Lighting and shading
 - Perspective camera controls
 - Live sync with 2D design
 
-### 💾 Design Management
+### Design Management
 
 - Save designs to database
 - Edit existing designs
 - Delete designs
 - View previous designs list
 
-### 🛠️ Optional Enhancements
+### Optional Enhancements
 
 - Undo / Redo
 - Export design as image
