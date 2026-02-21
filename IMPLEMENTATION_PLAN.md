@@ -47,7 +47,8 @@ This document outlines the comprehensive, phase-by-phase implementation plan for
     - [ ] Implement Drag-and-Drop for furniture items.
     - [ ] Implement Selection logic (click to select item).
     - [ ] Implement Transformation controls (Rotate, Resize/Scale).
-    - [ ] Add collision detection (basic) to prevent furniture from overlapping walls (optional but recommended).
+    - [ ] Add collision detection (basic) to prevent furniture from overlapping walls.
+    - [ ] **Implement Undo/Redo functionality (History Stack).**
 
 ## Phase 3: 3D Visualization
 
@@ -100,10 +101,12 @@ This document outlines the comprehensive, phase-by-phase implementation plan for
 1.  **Styling**
     - [ ] Apply consistent design theme using Tailwind CSS.
     - [ ] Improve UI components (Sidebar, Toolbar, Properties Panel).
+    - [ ] **Audit and fix Accessibility issues (Colour contrast, Font sizes, ARIA labels).**
     - [ ] Add feedback (toasts/notifications) for actions (Save success, Login error).
 
-2.  **Refinement**
-    - [ ] Optimize 3D performance.
+2.  **Refinement & Performance**
+    - [ ] **Profile and Optimize 2D/3D rendering performance.**
+    - [ ] Verify "No noticeable delays" requirement.
     - [ ] Ensure responsive design for mobile/tablet (view-only mode for 3D suggested on small screens).
     - [ ] Conduct internal usability testing and fix identified issues.
 
