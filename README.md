@@ -22,13 +22,15 @@ The project demonstrates:
 
 ### In Scope
 
-- **Designer authentication**
+- **Designer authentication & Portfolio Management**
 - **Room configuration** (size, shape, colour scheme)
-- **2D layout editor**
-- **3D real-time visualisation**
+- **2D layout editor** (drag & drop, furniture arrangement)
+- **3D real-time visualisation** (immersive preview)
 - **Furniture placement, scaling, rotation**
-- **Colour modification and shading**
+- **Colour modification and shading** (selective or global)
 - **Save, edit, delete design functionality**
+- **Undo/Redo capabilities for error correction**
+- **Accessibility compliance** (contrast, font sizes)
 - **Usability testing and iterative improvements**
 
 ### Out of Scope
@@ -123,15 +125,38 @@ Admin users can:
 
 ## HCI & Usability Considerations
 
-The system design follows key HCI principles:
+The system design strictly follows key HCI principles identified in the project analysis:
 
-- **Consistency**
-- **Feedback**
-- **Visibility of system status**
-- **Error prevention**
-- **User control and freedom**
-- **Minimal cognitive load**
-- **Clear affordances**
+### Usability
+
+- **Intuitive Interface:** Easy to learn with minimal training required.
+- **Consistency:** Uniform design patterns across the application.
+- **Learnability:** Clear affordances and logical workflows.
+
+### Accessibility
+
+- **Inclusive Design:** Adhering to colour contrast compliance.
+- **Readability:** Appropriate font sizes and accessible navigation.
+
+### Feedback
+
+- **Visual Confirmation:** Immediate response to user actions (e.g., selection highlights).
+- **Textual Confirmation:** Clear status updates and action acknowledgments.
+
+### Error Handling
+
+- **Mistake Prevention:** Constrained interactions to avoid invalid states.
+- **Easy Correction:** Undo/Redo options and clear error prompts.
+
+### Efficiency
+
+- **Streamlined Workflow:** Minimal steps per task for quick consultations.
+- **Performance:** Fast 2D/3D rendering with no noticeable delays.
+
+### Engagement
+
+- **Immersive Experience:** Appealing 3D visuals and interactive features.
+- **Collaboration:** Facilitates designer-customer interaction.
 
 ### Prototyping Approach
 
@@ -193,7 +218,6 @@ The system design follows key HCI principles:
 
 ### Optional Enhancements
 
-- Undo / Redo
 - Export design as image
 - Live 2D–3D synchronization
 - Measurement overlays
