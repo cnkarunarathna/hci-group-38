@@ -25,6 +25,11 @@ const DesignSchema = new mongoose.Schema(
         rotation: { x: Number, y: Number, z: Number },
         scale: { x: Number, y: Number, z: Number },
         color: String,
+        width: Number,
+        depth: Number,
+        height: Number,
+        modelPath: String,
+        shading: { type: String, default: "standard" },
       },
     ],
     thumbnail: {
