@@ -90,22 +90,22 @@ export default function RegisterPage() {
       </div>
 
       {/* Left side panel */}
-      <div className="flex w-full items-center justify-center p-8 lg:w-1/2 bg-gray-50/50">
+      <div className="flex w-full items-center justify-center p-8 lg:w-1/2 bg-zinc-50/50 dark:bg-zinc-950/50">
         <motion.div
           className="w-full max-w-md"
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5 }}
         >
-          <Card className="border-none shadow-2xl bg-white/80 backdrop-blur-xl">
+          <Card className="border-none shadow-2xl bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border border-zinc-200/50 dark:border-zinc-800/50">
             <CardHeader className="space-y-2 pb-6">
               <div className="mb-4 flex justify-center lg:hidden">
-                <Sofa className="h-10 w-10 text-primary" />
+                <Sofa className="h-10 w-10 text-orange-600 dark:text-orange-500" />
               </div>
-              <CardTitle className="text-3xl text-center font-bold tracking-tight text-gray-900">
+              <CardTitle className="text-3xl text-center font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                 Create Account
               </CardTitle>
-              <CardDescription className="text-center text-base">
+              <CardDescription className="text-center text-base text-zinc-500 dark:text-zinc-400">
                 Fill in your details to get started
               </CardDescription>
             </CardHeader>
@@ -114,7 +114,7 @@ export default function RegisterPage() {
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="mb-4 rounded-lg bg-red-50 p-4 text-sm font-medium text-red-600 border border-red-100"
+                  className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/20 p-4 text-sm font-medium text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50"
                 >
                   {error}
                 </motion.div>
@@ -123,7 +123,7 @@ export default function RegisterPage() {
                 <div className="space-y-2">
                   <Label
                     htmlFor="name"
-                    className="text-sm font-medium text-gray-700"
+                    className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
                   >
                     Full Name
                   </Label>
@@ -134,13 +134,13 @@ export default function RegisterPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
-                    className="h-11 border-gray-200 bg-white/50 focus:bg-white transition-colors"
+                    className="h-11 border-zinc-200 dark:border-zinc-800 bg-zinc-100/50 dark:bg-zinc-900/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
                   />
                 </div>
                 <div className="space-y-2">
                   <Label
                     htmlFor="email"
-                    className="text-sm font-medium text-gray-700"
+                    className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
                   >
                     Email
                   </Label>
@@ -151,13 +151,13 @@ export default function RegisterPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="h-11 border-gray-200 bg-white/50 focus:bg-white transition-colors"
+                    className="h-11 border-zinc-200 dark:border-zinc-800 bg-zinc-100/50 dark:bg-zinc-900/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
                   />
                 </div>
                 <div className="space-y-2">
                   <Label
                     htmlFor="password"
-                    className="text-sm font-medium text-gray-700"
+                    className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
                   >
                     Password
                   </Label>
@@ -169,12 +169,12 @@ export default function RegisterPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     minLength={6}
-                    className="h-11 border-gray-200 bg-white/50 focus:bg-white transition-colors"
+                    className="h-11 border-zinc-200 dark:border-zinc-800 bg-zinc-100/50 dark:bg-zinc-900/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
                   />
                 </div>
                 <Button
                   type="submit"
-                  className="w-full h-11 text-base font-medium mt-2 shadow-md transition-all hover:-translate-y-0.5"
+                  className="w-full h-11 text-base font-medium mt-2 shadow-md shadow-orange-500/10 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-orange-500/25 bg-linear-to-r from-orange-600 to-amber-500 text-white hover:from-orange-700 hover:to-amber-600 border-0"
                   disabled={loading}
                 >
                   {loading ? (
@@ -188,12 +188,12 @@ export default function RegisterPage() {
                 </Button>
               </form>
             </CardContent>
-            <CardFooter className="flex flex-col space-y-4 pt-4 border-t border-gray-100 mt-6">
-              <p className="text-center text-sm text-gray-500 w-full">
+            <CardFooter className="flex flex-col space-y-4 pt-4 border-t border-zinc-200/60 dark:border-zinc-800/60 mt-6">
+              <p className="text-center text-sm text-zinc-500 dark:text-zinc-400 w-full">
                 Already have an account?{" "}
                 <Link
                   href="/login"
-                  className="font-semibold text-primary hover:underline"
+                  className="font-semibold text-orange-600 dark:text-orange-400 hover:underline"
                 >
                   Sign in instead
                 </Link>
