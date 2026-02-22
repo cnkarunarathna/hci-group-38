@@ -32,10 +32,15 @@ import {
   Box,
   Ruler,
   RotateCcw,
-  Menu,
-  X,
 } from "lucide-react";
-import { motion, Variants, useMotionValue, useTransform, animate, useInView } from "framer-motion";
+import {
+  motion,
+  Variants,
+  useMotionValue,
+  useTransform,
+  animate,
+  useInView,
+} from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
 /* --------------- Animation Variants --------------- */
@@ -97,7 +102,13 @@ const slideInRight: Variants = {
 
 /* --------------- Counter Component --------------- */
 
-function AnimatedCounter({ target, suffix = "" }: { target: number; suffix?: string }) {
+function AnimatedCounter({
+  target,
+  suffix = "",
+}: {
+  target: number;
+  suffix?: string;
+}) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
   const count = useMotionValue(0);
@@ -158,115 +169,8 @@ function FloatingShape({
 /* --------------- Main Component --------------- */
 
 export default function Home() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 font-sans dark:bg-zinc-950 overflow-x-hidden">
-      {/* ==================== HEADER ==================== */}
-      <motion.header
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.8, ease: "easeOut" }}
-        className="sticky top-0 z-50 w-full border-b border-zinc-200/60 bg-white/70 backdrop-blur-xl dark:border-zinc-800/60 dark:bg-zinc-950/70"
-      >
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="relative">
-              <div className="absolute inset-0 rounded-lg bg-orange-500/20 blur-md group-hover:bg-orange-500/40 transition-all duration-500" />
-              <Cuboid className="relative h-7 w-7 text-orange-600 dark:text-orange-500 group-hover:rotate-12 transition-transform duration-300" />
-            </div>
-            <span className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-              VizuRoom
-            </span>
-          </Link>
-
-          <nav className="hidden md:flex gap-8 text-sm font-medium text-zinc-600 dark:text-zinc-400">
-            {[
-              { label: "Features", href: "#features" },
-              { label: "How it Works", href: "#how-it-works" },
-              { label: "Benefits", href: "#benefits" },
-              { label: "About", href: "/about" },
-            ].map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="relative hover:text-orange-600 dark:hover:text-orange-400 transition-colors group py-1"
-              >
-                {item.label}
-                <span className="absolute -bottom-0.5 left-0 w-0 h-0.5 bg-linear-to-r from-orange-600 to-amber-500 rounded-full transition-all duration-300 group-hover:w-full" />
-              </Link>
-            ))}
-          </nav>
-
-          <div className="hidden md:flex items-center gap-3">
-            <Link href="/login">
-              <Button
-                variant="ghost"
-                className="text-sm font-medium hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-              >
-                Log in
-              </Button>
-            </Link>
-            <Link href="/register">
-              <Button className="bg-linear-to-r from-orange-600 to-amber-500 text-white hover:from-orange-700 hover:to-amber-600 text-sm font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-orange-500/25 border-0">
-                Get Started
-                <ArrowRight className="ml-1.5 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-
-          {/* Mobile menu button */}
-          <button
-            className="md:hidden p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          >
-            {mobileMenuOpen ? (
-              <X className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
-            ) : (
-              <Menu className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
-            )}
-          </button>
-        </div>
-
-        {/* Mobile menu */}
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-200/60 dark:border-zinc-800/60"
-          >
-            <div className="container mx-auto px-4 py-4 flex flex-col gap-3">
-              {[
-                { label: "Features", href: "#features" },
-                { label: "How it Works", href: "#how-it-works" },
-                { label: "Benefits", href: "#benefits" },
-                { label: "About", href: "/about" },
-              ].map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className="text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-orange-600 py-2 transition-colors"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <div className="flex gap-3 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                <Link href="/login" className="flex-1">
-                  <Button variant="outline" className="w-full text-sm">Log in</Button>
-                </Link>
-                <Link href="/register" className="flex-1">
-                  <Button className="w-full bg-linear-to-r from-orange-600 to-amber-500 text-white text-sm border-0">
-                    Get Started
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </motion.header>
-
       <main className="flex-1">
         {/* ==================== HERO SECTION ==================== */}
         <section className="relative overflow-hidden bg-white dark:bg-zinc-950 py-20 sm:py-28 lg:py-36">
@@ -343,8 +247,11 @@ export default function Home() {
                   className="text-lg sm:text-xl text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-lg"
                 >
                   Empower your in-store designers with a real-time{" "}
-                  <strong className="text-zinc-800 dark:text-zinc-300">2D &amp; 3D layout editor</strong>.
-                  Create, configure, and visualise stunning room designs instantly.
+                  <strong className="text-zinc-800 dark:text-zinc-300">
+                    2D &amp; 3D layout editor
+                  </strong>
+                  . Create, configure, and visualise stunning room designs
+                  instantly.
                 </motion.p>
 
                 {/* CTA Buttons */}
@@ -379,15 +286,21 @@ export default function Home() {
                 >
                   <div className="flex items-center gap-2">
                     <Shield className="h-4 w-4 text-green-600 dark:text-green-500" />
-                    <span className="text-xs text-zinc-500 dark:text-zinc-500 font-medium">Secure Auth</span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-500 font-medium">
+                      Secure Auth
+                    </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Zap className="h-4 w-4 text-amber-600 dark:text-amber-500" />
-                    <span className="text-xs text-zinc-500 dark:text-zinc-500 font-medium">Real-time 3D</span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-500 font-medium">
+                      Real-time 3D
+                    </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Layers className="h-4 w-4 text-blue-600 dark:text-blue-500" />
-                    <span className="text-xs text-zinc-500 dark:text-zinc-500 font-medium">HCI Compliant</span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-500 font-medium">
+                      HCI Compliant
+                    </span>
                   </div>
                 </motion.div>
               </motion.div>
@@ -396,7 +309,11 @@ export default function Home() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={{ duration: 1, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.3 }}
+                transition={{
+                  duration: 1,
+                  ease: [0.25, 0.46, 0.45, 0.94],
+                  delay: 0.3,
+                }}
                 className="relative"
               >
                 {/* Glow effect */}
@@ -427,7 +344,9 @@ export default function Home() {
                         <Cuboid className="h-4 w-4 text-white" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Living Room</p>
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          Living Room
+                        </p>
                         <p className="text-xs text-zinc-500">4.5m × 3.2m</p>
                       </div>
                     </div>
@@ -447,7 +366,9 @@ export default function Home() {
                   transition={{ delay: 1.5, duration: 0.6 }}
                 >
                   <Eye className="h-4 w-4 text-orange-500" />
-                  <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">3D Preview</span>
+                  <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    3D Preview
+                  </span>
                 </motion.div>
               </motion.div>
             </div>
@@ -470,9 +391,24 @@ export default function Home() {
             >
               {[
                 { value: 100, suffix: "+", label: "Room Designs", icon: Box },
-                { value: 50, suffix: "+", label: "Furniture Models", icon: Layers },
-                { value: 2, suffix: "D & 3D", label: "Multi-View Editor", icon: Eye },
-                { value: 99, suffix: "%", label: "HCI Compliance", icon: Shield },
+                {
+                  value: 50,
+                  suffix: "+",
+                  label: "Furniture Models",
+                  icon: Layers,
+                },
+                {
+                  value: 2,
+                  suffix: "D & 3D",
+                  label: "Multi-View Editor",
+                  icon: Eye,
+                },
+                {
+                  value: 99,
+                  suffix: "%",
+                  label: "HCI Compliance",
+                  icon: Shield,
+                },
               ].map((stat, idx) => (
                 <motion.div
                   key={idx}
@@ -485,7 +421,9 @@ export default function Home() {
                   <div className="text-3xl sm:text-4xl font-extrabold text-white mb-1 tracking-tight">
                     <AnimatedCounter target={stat.value} suffix={stat.suffix} />
                   </div>
-                  <p className="text-sm text-zinc-400 font-medium">{stat.label}</p>
+                  <p className="text-sm text-zinc-400 font-medium">
+                    {stat.label}
+                  </p>
                 </motion.div>
               ))}
             </motion.div>
@@ -591,10 +529,14 @@ export default function Home() {
                 >
                   <Card className="relative border-0 bg-white dark:bg-zinc-900 hover:shadow-xl hover:shadow-zinc-900/5 dark:hover:shadow-orange-900/5 transition-all duration-500 h-full group overflow-hidden">
                     {/* Gradient top border */}
-                    <div className={`absolute top-0 left-0 right-0 h-[2px] bg-linear-to-r ${feature.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
+                    <div
+                      className={`absolute top-0 left-0 right-0 h-[2px] bg-linear-to-r ${feature.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500`}
+                    />
 
                     <CardHeader className="pb-3">
-                      <div className={`w-12 h-12 rounded-xl bg-linear-to-br ${feature.gradient} flex items-center justify-center mb-4 group-hover:scale-110 group-hover:shadow-lg transition-all duration-300`}>
+                      <div
+                        className={`w-12 h-12 rounded-xl bg-linear-to-br ${feature.gradient} flex items-center justify-center mb-4 group-hover:scale-110 group-hover:shadow-lg transition-all duration-300`}
+                      >
                         <feature.icon className="h-6 w-6 text-white" />
                       </div>
                       <CardTitle className="text-xl font-bold group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors duration-300">
@@ -608,7 +550,9 @@ export default function Home() {
                     </CardContent>
 
                     {/* Hover glow */}
-                    <div className={`absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-linear-to-br ${feature.gradient} opacity-0 group-hover:opacity-5 blur-2xl transition-opacity duration-500`} />
+                    <div
+                      className={`absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-linear-to-br ${feature.gradient} opacity-0 group-hover:opacity-5 blur-2xl transition-opacity duration-500`}
+                    />
                   </Card>
                 </motion.div>
               ))}
@@ -647,7 +591,8 @@ export default function Home() {
                 variants={fadeUpVariants}
                 className="mt-5 text-lg text-zinc-600 dark:text-zinc-400"
               >
-                Design stunning rooms in three simple steps — from configuration to visualisation.
+                Design stunning rooms in three simple steps — from configuration
+                to visualisation.
               </motion.p>
             </motion.div>
 
@@ -762,7 +707,9 @@ export default function Home() {
                       <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">HCI Compliant</p>
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                        HCI Compliant
+                      </p>
                       <p className="text-xs text-zinc-500">Usability Tested</p>
                     </div>
                   </div>
@@ -797,8 +744,9 @@ export default function Home() {
                   variants={fadeUpVariants}
                   className="text-lg text-zinc-600 dark:text-zinc-400 mb-10 leading-relaxed"
                 >
-                  Engineered with Human-Computer Interaction principles at its core — ensuring
-                  usability, accessibility, and a seamless designer experience.
+                  Engineered with Human-Computer Interaction principles at its
+                  core — ensuring usability, accessibility, and a seamless
+                  designer experience.
                 </motion.p>
 
                 <div className="space-y-6">
@@ -838,8 +786,12 @@ export default function Home() {
                       className="flex gap-4 group"
                     >
                       <div className="shrink-0 mt-0.5">
-                        <div className={`w-11 h-11 rounded-xl ${benefit.color} flex items-center justify-center group-hover:scale-110 transition-transform duration-300`}>
-                          <benefit.icon className={`h-5 w-5 ${benefit.iconColor}`} />
+                        <div
+                          className={`w-11 h-11 rounded-xl ${benefit.color} flex items-center justify-center group-hover:scale-110 transition-transform duration-300`}
+                        >
+                          <benefit.icon
+                            className={`h-5 w-5 ${benefit.iconColor}`}
+                          />
                         </div>
                       </div>
                       <div>
@@ -885,7 +837,8 @@ export default function Home() {
                 variants={fadeUpVariants}
                 className="mt-5 text-lg text-zinc-600 dark:text-zinc-400"
               >
-                See what professionals say about using VizuRoom in their workflow.
+                See what professionals say about using VizuRoom in their
+                workflow.
               </motion.p>
             </motion.div>
 
@@ -898,19 +851,22 @@ export default function Home() {
             >
               {[
                 {
-                  quote: "VizuRoom has completely transformed how I present designs to clients. The 2D to 3D workflow is seamless and incredibly intuitive.",
+                  quote:
+                    "VizuRoom has completely transformed how I present designs to clients. The 2D to 3D workflow is seamless and incredibly intuitive.",
                   name: "Sarah Chen",
                   role: "Senior Interior Designer",
                   rating: 5,
                 },
                 {
-                  quote: "The drag-and-drop editor saves me hours of work. I can now create stunning visualisations during live consultations with customers.",
+                  quote:
+                    "The drag-and-drop editor saves me hours of work. I can now create stunning visualisations during live consultations with customers.",
                   name: "Michael Brooks",
                   role: "Furniture Store Manager",
                   rating: 5,
                 },
                 {
-                  quote: "Finally, a tool that respects good UX principles. The undo/redo and real-time preview make it a joy to use every day.",
+                  quote:
+                    "Finally, a tool that respects good UX principles. The undo/redo and real-time preview make it a joy to use every day.",
                   name: "Emily Rodriguez",
                   role: "Store Designer",
                   rating: 5,
@@ -922,12 +878,14 @@ export default function Home() {
                     <CardContent className="p-8">
                       {/* Stars */}
                       <div className="flex gap-1 mb-5">
-                        {Array.from({ length: testimonial.rating }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className="h-4 w-4 fill-amber-400 text-amber-400"
-                          />
-                        ))}
+                        {Array.from({ length: testimonial.rating }).map(
+                          (_, i) => (
+                            <Star
+                              key={i}
+                              className="h-4 w-4 fill-amber-400 text-amber-400"
+                            />
+                          ),
+                        )}
                       </div>
 
                       {/* Quote */}
@@ -1028,8 +986,8 @@ export default function Home() {
                     className="text-zinc-400 text-lg mb-10 max-w-xl leading-relaxed"
                   >
                     Join our platform today and start crafting breathtaking room
-                    visualisations that will amaze your clients. Set up your designer
-                    account in seconds.
+                    visualisations that will amaze your clients. Set up your
+                    designer account in seconds.
                   </motion.p>
 
                   <motion.div
@@ -1064,104 +1022,6 @@ export default function Home() {
           </div>
         </section>
       </main>
-
-      {/* ==================== FOOTER ==================== */}
-      <footer className="bg-white dark:bg-zinc-950 border-t border-zinc-200/60 dark:border-zinc-900 relative">
-        <div className="container mx-auto px-4 sm:px-8">
-          {/* Top row */}
-          <div className="py-12 grid grid-cols-1 md:grid-cols-4 gap-10">
-            {/* Brand */}
-            <div className="md:col-span-2">
-              <div className="flex items-center gap-2.5 mb-4">
-                <div className="relative">
-                  <Cuboid className="h-6 w-6 text-orange-600 dark:text-orange-500" />
-                </div>
-                <span className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                  VizuRoom
-                </span>
-              </div>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-sm leading-relaxed">
-                A furniture room design &amp; visualisation system built with modern web
-                technologies. Developed as part of the PUSL3122 – HCI, Computer Graphics
-                &amp; Visualisation module.
-              </p>
-            </div>
-
-            {/* Quick Links */}
-            <div>
-              <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 mb-4 uppercase tracking-wider">
-                Product
-              </h4>
-              <ul className="space-y-3">
-                {[
-                  { label: "Features", href: "#features" },
-                  { label: "How it Works", href: "#how-it-works" },
-                  { label: "Benefits", href: "#benefits" },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-zinc-500 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Roles */}
-            <div>
-              <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 mb-4 uppercase tracking-wider">
-                Access
-              </h4>
-              <ul className="space-y-3">
-                {[
-                  { label: "Designer Login", href: "/login" },
-                  { label: "Register", href: "/register" },
-                  { label: "About", href: "/about" },
-                ].map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-zinc-500 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* Bottom row */}
-          <div className="py-6 border-t border-zinc-200/60 dark:border-zinc-800/60 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <p className="text-xs text-zinc-500 dark:text-zinc-500">
-              © {new Date().getFullYear()} PUSL3122 Group 38 — HCI, Computer Graphics &amp; Visualisation. All rights reserved.
-            </p>
-            <div className="flex gap-6">
-              <Link
-                href="#"
-                className="text-xs text-zinc-500 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-              >
-                Terms
-              </Link>
-              <Link
-                href="#"
-                className="text-xs text-zinc-500 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-              >
-                Privacy
-              </Link>
-              <Link
-                href="#"
-                className="text-xs text-zinc-500 hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-              >
-                Accessibility
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
