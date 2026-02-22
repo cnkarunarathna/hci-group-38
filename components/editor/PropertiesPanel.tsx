@@ -144,6 +144,8 @@ export const PropertiesPanel = () => {
               onChange={(e) =>
                 updateFurniture(item.id, { color: e.target.value })
               }
+              aria-label="Furniture item colour"
+              title="Pick item colour"
               className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
             />
             <span className="text-xs text-slate-600 font-medium uppercase font-mono">
@@ -167,6 +169,8 @@ export const PropertiesPanel = () => {
                 shading: e.target.value as "standard" | "flat" | "wireframe",
               })
             }
+            aria-label="Furniture item shading mode"
+            title="Pick shading mode"
             className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white/50 px-3 py-2 text-xs font-medium text-slate-700 shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           >
             <option value="standard">Standard</option>

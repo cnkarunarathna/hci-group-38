@@ -71,8 +71,10 @@ export async function POST(req: Request) {
       roomConfig: {
         width: body.roomConfig?.width || 500,
         length: body.roomConfig?.length || 500,
-        shape: "rectangle",
+        shape: body.roomConfig?.shape || "rectangular",
         color: body.roomConfig?.colorScheme || "#ffffff",
+        wallColor: body.roomConfig?.wallColor || "#f1f5f9",
+        shading: body.roomConfig?.shading || "standard",
       },
       furnitureLayout: mappedFurniture,
       thumbnail: body.thumbnail || "",
