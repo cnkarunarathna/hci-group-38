@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { message: error.errors[0].message },
+        { message: error.issues[0].message },
         { status: 400 },
       );
     }
@@ -96,7 +96,10 @@ export async function PATCH(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ message: "User ID required" }, { status: 400 });
+      return NextResponse.json(
+        { message: "User ID required" },
+        { status: 400 },
+      );
     }
 
     const body = await req.json();
@@ -137,7 +140,10 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {
-      return NextResponse.json({ message: "User ID required" }, { status: 400 });
+      return NextResponse.json(
+        { message: "User ID required" },
+        { status: 400 },
+      );
     }
 
     // Prevent deleting self
