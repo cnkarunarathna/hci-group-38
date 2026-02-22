@@ -1,5 +1,7 @@
 "use client";
 
+import { DesignThumbnail3D } from "@/components/designer/DesignThumbnail3D";
+
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -538,9 +540,9 @@ export default function AdminDashboard() {
                       {/* Top gradient border on hover */}
                       <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-500 to-amber-400 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10" />
 
-                      {/* thumbnail placeholder */}
-                      <div className="aspect-video relative overflow-hidden bg-gradient-to-br from-orange-50 to-amber-50 dark:from-zinc-800 dark:to-zinc-900 flex items-center justify-center">
-                        <LayoutTemplate className="w-10 h-10 text-orange-200 dark:text-zinc-700" />
+                      {/* 3D preview */}
+                      <div className="aspect-video relative overflow-hidden bg-slate-900">
+                        <DesignThumbnail3D design={d} />
                         {d.isPublished && (
                           <div className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 bg-green-100/90 dark:bg-green-900/50 border border-green-200/50 dark:border-green-700/30 z-10 backdrop-blur-sm">
                             <Globe className="w-3 h-3" /> Public
