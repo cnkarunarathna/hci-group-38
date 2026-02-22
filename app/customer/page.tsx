@@ -73,8 +73,11 @@ export default function CustomerDashboard() {
                 Explore room layouts and furniture configurations from top
                 designers.
               </CardDescription>
-              <Button className="mt-4 w-full bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900">
-                Discover
+              <Button 
+                onClick={() => router.push("/gallery")}
+                className="mt-4 w-full bg-zinc-900 dark:bg-zinc-50 text-white dark:text-zinc-900"
+              >
+                Discover Designs
               </Button>
             </CardContent>
           </Card>
