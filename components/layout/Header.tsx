@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Cuboid, Menu, X, ArrowRight } from "lucide-react";
+import { Cuboid, Menu, X, ArrowRight, LayoutDashboard } from "lucide-react";
 import { motion } from "framer-motion";
+import { useSession } from "next-auth/react";
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { data: session } = useSession();
 
   return (
     <motion.header
@@ -47,20 +49,31 @@ export function Header() {
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
-          <Link href="/login">
-            <Button
-              variant="ghost"
-              className="text-sm font-medium hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
-            >
-              Log in
-            </Button>
-          </Link>
-          <Link href="/register">
-            <Button className="bg-linear-to-r from-orange-600 to-amber-500 text-white hover:from-orange-700 hover:to-amber-600 text-sm font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-orange-500/25 border-0">
-              Get Started
-              <ArrowRight className="ml-1.5 h-4 w-4" />
-            </Button>
-          </Link>
+          {session ? (
+            <Link href="/dashboard">
+              <Button className="bg-zinc-900 border-0 hover:bg-zinc-800 text-white text-sm font-medium transition-all duration-300">
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                Dashboard
+              </Button>
+            </Link>
+          ) : (
+            <>
+              <Link href="/login">
+                <Button
+                  variant="ghost"
+                  className="text-sm font-medium hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
+                >
+                  Log in
+                </Button>
+              </Link>
+              <Link href="/register">
+                <Button className="bg-linear-to-r from-orange-600 to-amber-500 text-white hover:from-orange-700 hover:to-amber-600 text-sm font-medium transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-orange-500/25 border-0">
+                  Get Started
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile menu button */}
@@ -102,16 +115,27 @@ export function Header() {
               </Link>
             ))}
             <div className="flex gap-3 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
-              <Link href="/login" className="flex-1">
-                <Button variant="outline" className="w-full text-sm">
-                  Log in
-                </Button>
-              </Link>
-              <Link href="/register" className="flex-1">
-                <Button className="w-full bg-linear-to-r from-orange-600 to-amber-500 text-white text-sm border-0">
-                  Get Started
-                </Button>
-              </Link>
+              {session ? (
+                <Link href="/dashboard" className="flex-1">
+                  <Button className="w-full bg-zinc-900 hover:bg-zinc-800 text-white border-0 text-sm">
+                    <LayoutDashboard className="mr-2 h-4 w-4" />
+                    Dashboard
+                  </Button>
+                </Link>
+              ) : (
+                <>
+                  <Link href="/login" className="flex-1">
+                    <Button variant="outline" className="w-full text-sm">
+                      Log in
+                    </Button>
+                  </Link>
+                  <Link href="/register" className="flex-1">
+                    <Button className="w-full bg-linear-to-r from-orange-600 to-amber-500 text-white text-sm border-0">
+                      Get Started
+                    </Button>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </motion.div>
