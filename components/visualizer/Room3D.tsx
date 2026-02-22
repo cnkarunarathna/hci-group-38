@@ -6,65 +6,92 @@ import * as THREE from 'three';
 
 export const Room3D = () => {
   const { roomConfig } = useStore();
-  
-  // Materials that only re-create when color changes
-  const floorMaterial = useMemo(() => new THREE.MeshStandardMaterial({ 
-    color: roomConfig.colorScheme,
-    roughness: 0.8,
-  }), [roomConfig.colorScheme]);
 
-  const wallMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: '#f8fafc',
-    roughness: 0.9,
-    transparent: true,
-    opacity: 0.2, // very transparent to see from outside clearly
-    side: THREE.DoubleSide
-  }), []);
-
-  const wallHeight = 250; // standard room height e.g., 250cm
+  const wallHeight = 250;
+  const wallThickness = 10;
   const w = roomConfig.width;
   const l = roomConfig.length;
-  const t = 10; // wall thickness
+
+  // ✅ Stable floor material
+  const floorMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: roomConfig.colorScheme,
+        roughness: 1,
+        metalness: 0,
+      }),
+    [roomConfig.colorScheme]
+  );
+
+  // ✅ Clean wall material (NO transparency, NO DoubleSide)
+  const wallMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#f1f5f9',
+        roughness: 1,
+        metalness: 0,
+      }),
+    []
+  );
 
   return (
     <group>
-      {/* Floor - centered at (w/2, 0, l/2) to match 2D Canvas coordinate mapping */}
-      <mesh 
-        receiveShadow 
-        rotation={[-Math.PI / 2, 0, 0]} 
-        position={[w/2, 0, l/2]}
+      {/* ================= FLOOR ================= */}
+      <mesh
+        receiveShadow
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[w / 2, 0, l / 2]}
       >
         <planeGeometry args={[w, l]} />
         <primitive object={floorMaterial} attach="material" />
       </mesh>
-      
-      {/* Bottom Wall near Z=l (Y=l in 2D) */}
-      <mesh position={[w/2, wallHeight/2, l]} castShadow receiveShadow>
-        <boxGeometry args={[w, wallHeight, t]} />
+
+      {/* ================= WALLS ================= */}
+
+      {/* Back Wall */}
+      <mesh
+        position={[w / 2, wallHeight / 2, l]}
+        castShadow={false}
+        receiveShadow={false}
+      >
+        <boxGeometry args={[w, wallHeight, wallThickness]} />
         <primitive object={wallMaterial} attach="material" />
       </mesh>
-      
-      {/* Top Wall near Z=0 (Y=0 in 2D) */}
-      <mesh position={[w/2, wallHeight/2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, wallHeight, t]} />
+
+      {/* Front Wall */}
+      <mesh
+        position={[w / 2, wallHeight / 2, 0]}
+        castShadow={false}
+        receiveShadow={false}
+      >
+        <boxGeometry args={[w, wallHeight, wallThickness]} />
         <primitive object={wallMaterial} attach="material" />
       </mesh>
-      
-      {/* Left Wall near X=0 */}
-      <mesh position={[0, wallHeight/2, l/2]} castShadow receiveShadow>
-        <boxGeometry args={[t, wallHeight, l]} />
+
+      {/* Left Wall */}
+      <mesh
+        position={[0, wallHeight / 2, l / 2]}
+        castShadow={false}
+        receiveShadow={false}
+      >
+        <boxGeometry args={[wallThickness, wallHeight, l]} />
         <primitive object={wallMaterial} attach="material" />
       </mesh>
-      
-      {/* Right Wall near X=w */}
-      <mesh position={[w, wallHeight/2, l/2]} castShadow receiveShadow>
-        <boxGeometry args={[t, wallHeight, l]} />
+
+      {/* Right Wall */}
+      <mesh
+        position={[w, wallHeight / 2, l / 2]}
+        castShadow={false}
+        receiveShadow={false}
+      >
+        <boxGeometry args={[wallThickness, wallHeight, l]} />
         <primitive object={wallMaterial} attach="material" />
       </mesh>
-      
-      <gridHelper 
-        args={[Math.max(w, l) * 2, Math.max(w, l) / 50, '#cccccc', '#dddddd']} 
-        position={[w/2, 0.1, l/2]} 
+
+      {/* ================= GRID (Z-FIGHT FIXED) ================= */}
+      <gridHelper
+        args={[Math.max(w, l), Math.max(w, l) / 50]}
+        position={[w / 2, 1, l / 2]} // 👈 raised to prevent z-fighting
       />
     </group>
   );

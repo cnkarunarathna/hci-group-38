@@ -10,41 +10,74 @@ import { Furniture3DItem } from './Furniture3DItem';
 export const Visualizer = () => {
   const { furnitureLayout, roomConfig } = useStore();
 
+  const maxSize = Math.max(roomConfig.width, roomConfig.length);
+
   return (
     <div className="w-full h-full bg-slate-900 overflow-hidden relative shadow-inner flex flex-col">
       <div className="absolute top-4 left-4 bg-white/10 text-white/90 px-3 py-1 rounded-full text-xs font-mono backdrop-blur-md pointer-events-none z-10 border border-white/20">
         3D Preview (Drag: Rotate | Scroll: Zoom)
       </div>
-      
-      <Canvas shadows camera={{ position: [0, Math.max(roomConfig.width, roomConfig.length) * 1.5, Math.max(roomConfig.width, roomConfig.length) * 1.5], fov: 50 }}>
+
+      <Canvas
+        shadows
+        camera={{
+          position: [0, maxSize * 1.5, maxSize * 1.5],
+          fov: 50,
+          near: 1,
+          far: 5000
+        }}
+        gl={{
+          antialias: true,
+          logarithmicDepthBuffer: true // ⭐ FIXES BLACK SQUARE
+        }}
+      >
         <color attach="background" args={['#0f172a']} />
-        
-        <ambientLight intensity={0.5} />
-        <directionalLight 
-          castShadow 
-          position={[roomConfig.width, 1000, roomConfig.length]} 
-          intensity={1.5} 
-          shadow-mapSize={[1024, 1024]} 
-          shadow-camera-far={2000}
-          shadow-camera-left={-1000}
-          shadow-camera-right={1000}
-          shadow-camera-top={1000}
-          shadow-camera-bottom={-1000}
+
+        {/* Better Lighting Setup */}
+        <ambientLight intensity={0.6} />
+
+        <directionalLight
+          position={[maxSize, 1000, maxSize]}
+          intensity={1.2}
+          castShadow
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-bias={-0.0001}
+          shadow-camera-near={0.5}
+          shadow-camera-far={4000}
+          shadow-camera-left={-maxSize * 2}
+          shadow-camera-right={maxSize * 2}
+          shadow-camera-top={maxSize * 2}
+          shadow-camera-bottom={-maxSize * 2}
         />
-        
+
         <Suspense fallback={null}>
-          {/* We position the group so that the center of the room is at 0,0,0 based on its width and length */}
           <group position={[-roomConfig.width / 2, 0, -roomConfig.length / 2]}>
             <Room3D />
-            {furnitureLayout.map(item => (
+            {furnitureLayout.map((item) => (
               <Furniture3DItem key={item.id} item={item} />
             ))}
           </group>
-          <ContactShadows position={[0, -0.5, 0]} opacity={0.5} scale={2000} blur={2} far={100} />
+
+          {/* 🔥 FIX: reduce ContactShadows scale */}
+          <ContactShadows
+            position={[0, 0.01, 0]}
+            opacity={0.4}
+            scale={maxSize}
+            blur={2}
+            far={maxSize}
+          />
+
           <Environment preset="city" />
         </Suspense>
 
-        <OrbitControls makeDefault />
+        <OrbitControls
+          makeDefault
+          enableDamping
+          dampingFactor={0.05}
+          minDistance={200}
+          maxDistance={4000}
+        />
       </Canvas>
     </div>
   );
