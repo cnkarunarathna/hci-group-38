@@ -31,6 +31,7 @@ export async function POST(req: Request) {
       name,
       email,
       password: hashedPassword,
+      role: "customer", // Enforce role here
     });
 
     return NextResponse.json(

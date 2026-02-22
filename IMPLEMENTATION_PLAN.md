@@ -10,21 +10,22 @@ This document outlines the comprehensive, phase-by-phase implementation plan for
 
 1.  **Project Initialization**
     - [x] Configure file structure (Completed).
-    - [ ] Install necessary dependencies (`mongoose`, `next-auth`, `zod`, `react-hook-form`, `lucide-react`, `three`, `@react-three/fiber`, `@react-three/drei`).
-    - [ ] Set up environment variables (`.env.local`).
+    - [x] Install necessary dependencies (`mongoose`, `next-auth`, `zod`, `react-hook-form`, `lucide-react`, `three`, `@react-three/fiber`, `@react-three/drei`).
+    - [x] Set up environment variables (`.env.local`).
 
 2.  **Database Setup**
-    - [ ] Verify MongoDB connection in `lib/mongodb.ts`.
-    - [ ] Define Mongoose schemas in `models/`:
-      - `User` (name, email, password, role).
+    - [x] Verify MongoDB connection in `lib/mongodb.ts`.
+    - [x] Define Mongoose schemas in `models/`:
+      - `User` (name, email, password, role default to `customer`).
       - `Design` (userId, roomConfig, furnitureLayout, thumbnail).
+    - [x] Add Database Seeding script for `admin`, `designer`, and `customer`.
 
 3.  **Authentication System**
-    - [ ] Implement NextAuth.js configuration in `app/api/auth/[...nextauth]/route.ts`.
-    - [ ] Create Registration page (`app/(auth)/register/page.tsx`) with form validation.
-    - [ ] Create Login page (`app/(auth)/login/page.tsx`).
-    - [ ] Create `AuthProvider` component to wrap the app.
-    - [ ] Protect routes (Dashboard, Editor) using middleware or HOC.
+    - [x] Implement NextAuth.js configuration in `app/api/auth/[...nextauth]/route.ts`.
+    - [x] Create Registration page (`app/(auth)/register/page.tsx`) with form validation.
+    - [x] Create Login page (`app/(auth)/login/page.tsx`).
+    - [x] Create `AuthProvider` component to wrap the app.
+    - [x] Protect routes contextually via `app/dashboard/page.tsx` intelligent redirection to `/admin`, `/designer`, and `/customer` distinct hubs.
 
 ## Phase 2: Core Design Features (2D Editor)
 
@@ -118,7 +119,7 @@ This document outlines the comprehensive, phase-by-phase implementation plan for
 
 1.  **Testing**
     - [ ] Manual testing of all user flows.
-    - [ ] Verify "Out of Scope" items are indeed not included (e.g., no payments).
+    - [ ] Verify "Out of Scope" items are indeed not included (e.g., no full eCommerce).
 
 2.  **Documentation**
     - [ ] Update `README.md` with setup instructions.
@@ -127,3 +128,23 @@ This document outlines the comprehensive, phase-by-phase implementation plan for
 3.  **Deployment**
     - [ ] Deploy to Vercel (frontend/API).
     - [ ] Ensure MongoDB Atlas whitelist allows Vercel IP (or allow all `0.0.0.0/0`).
+
+## Phase 7: E-commerce & Public Gallery (PayHere Integration)
+
+**Goal:** Allow designers to publish their designs and customers to make advance payments on furniture layouts using PayHere Sandbox.
+
+### Tasks
+
+1.  **Public Design Publishing**
+    - [ ] Add `isPublished` Boolean to the `Design` schema.
+    - [ ] Create a toggle in the Designer Dashboard to publish/unpublish a design.
+    - [ ] Create a new Public Gallery page (`app/(public)/gallery/page.tsx`) to display published layouts.
+
+2.  **PayHere Sandbox Checkout Flow**
+    - [ ] Integrate the PayHere script and secure hashing (MD5/SHA256 based on PayHere docs) on the server side (`app/api/checkout/route.ts`).
+    - [ ] Create a "Pay Advance" button on the individual design view page (`app/(public)/gallery/[id]/page.tsx`).
+    - [ ] Handle successful payment callbacks securely in an isolated API route (`app/api/payhere/notify/route.ts`).
+    - [ ] Generate basic Order/Transaction records mapped to the Customer `User` ID upon valid verification.
+
+3.  **Customer Hub Updates**
+    - [ ] Provide an "Order History" section within `app/customer/page.tsx` for users to view their successful advance payments.

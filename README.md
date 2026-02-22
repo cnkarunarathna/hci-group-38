@@ -28,28 +28,31 @@ The project demonstrates:
 - **3D real-time visualisation** (immersive preview)
 - **Furniture placement, scaling, rotation**
 - **Colour modification and shading** (selective or global)
-- **Save, edit, delete design functionality**
+- **Save, edit, delete, and publish design functionality**
 - **Undo/Redo capabilities for error correction**
 - **Accessibility compliance** (contrast, font sizes)
 - **Usability testing and iterative improvements**
+- **Advance payments for furniture** (PayHere Sandbox integration)
+- **Public Design Gallery** (for customers to view published designs)
 
 ### Out of Scope
 
-- Customer-facing eCommerce
-- Online payments
+- Full eCommerce checkout (only advance payments are implemented)
 - AR camera integration
 - Delivery or inventory management
 - Full ERP/business management system
 
-_This system is intended as a design visualisation tool, not a commercial sales platform._
+_This system functions primarily as a visualization tool with an experimental advance payment gateway._
 
 ---
 
 ## User Roles
 
-### Designer (Primary Role)
+### Designer (Primary Content Creator)
 
-Designers are in-store staff who use the application to visualise customer room designs.
+Designers are in-store staff or professionals who use the application to visualise customer room designs.
+_Note: Designer accounts cannot be registered publicly; they must be provisioned by an Admin._
+
 **Capabilities:**
 
 - Login / Logout
@@ -61,15 +64,30 @@ Designers are in-store staff who use the application to visualise customer room 
 - Rotate and reposition furniture
 - Apply shading and colour changes
 - Save, edit, and delete designs
+- **Publish designs** to a public-facing gallery
 
 ### Admin
 
-Admin users can:
+Admin users are system administrators who oversee the application.
 
-- Manage designer accounts
+**Capabilities:**
+
+- Provision and manage designer accounts
 - View all stored designs
 - Remove inappropriate or duplicate designs
 - Monitor system usage statistics
+
+### Customer (Public User)
+
+Customers are public users who can register themselves on the platform to explore concepts. By default, public registration creates a `customer` role.
+
+**Capabilities:**
+
+- Register a public account
+- Login / Logout
+- Browse existing published layouts
+- Save preferred combinations (Collections)
+- **Purchase furniture items corresponding to published designs (via advance payment using PayHere Sandbox)**
 
 ---
 
@@ -215,6 +233,13 @@ The system design strictly follows key HCI principles identified in the project 
 - Edit existing designs
 - Delete designs
 - View previous designs list
+- **Publish designs to the public gallery**
+
+### Public Gallery & E-Commerce
+
+- **Public Design View:** Browse layouts published by designers.
+- **Advance Payment:** Securely pay a flat advance fee for furniture arrangements using the PayHere Sandbox integration.
+- **Order Tracking:** Customers can view basic history of their advance payments.
 
 ### Optional Enhancements
 
