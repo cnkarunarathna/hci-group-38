@@ -1,0 +1,176 @@
+'use client';
+
+import React, { useMemo, Suspense } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { Environment, useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
+
+// Pre-load common models so they are ready instantly
+useGLTF.preload('/models/chairModernCushion.glb');
+useGLTF.preload('/models/tableCoffee.glb');
+useGLTF.preload('/models/loungeSofa.glb');
+useGLTF.preload('/models/bedDouble.glb');
+
+const getModelForType = (type: string) => {
+  switch (type) {
+    case 'Chair': return '/models/chairModernCushion.glb';
+    case 'Table': return '/models/tableCoffee.glb';
+    case 'Sofa': return '/models/loungeSofa.glb';
+    case 'Bed': return '/models/bedDouble.glb';
+    default: return '/models/cardboardBoxClosed.glb'; // Fallback
+  }
+};
+
+const StaticRoom3D = ({ width, length, floorColor, wallColor, shading }: any) => {
+  const wallHeight = 250;
+  const wallThickness = 10;
+  const w = width;
+  const l = length;
+
+  const floorMaterial = useMemo(() => {
+    if (shading === 'flat') {
+      return new THREE.MeshBasicMaterial({ color: floorColor, side: THREE.DoubleSide });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: floorColor,
+      roughness: 1,
+      metalness: 0,
+      wireframe: shading === 'wireframe',
+      side: THREE.DoubleSide
+    });
+  }, [floorColor, shading]);
+
+  const wallMaterial = useMemo(() => {
+    if (shading === 'flat') {
+      return new THREE.MeshBasicMaterial({ color: wallColor });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: wallColor,
+      roughness: 1,
+      metalness: 0,
+      wireframe: shading === 'wireframe'
+    });
+  }, [wallColor, shading]);
+
+  return (
+    <group>
+      {/* ================= FLOOR ================= */}
+      <mesh
+        receiveShadow
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[w / 2, 0, l / 2]}
+      >
+        <planeGeometry args={[w, l]} />
+        <primitive object={floorMaterial} attach="material" />
+      </mesh>
+
+      {/* ================= WALLS ================= */}
+      {/* Back Wall */}
+      <mesh position={[w / 2, wallHeight / 2, l]} castShadow={false} receiveShadow={false}>
+        <boxGeometry args={[w, wallHeight, wallThickness]} />
+        <primitive object={wallMaterial} attach="material" />
+      </mesh>
+      {/* Left Wall */}
+      <mesh position={[0, wallHeight / 2, l / 2]} castShadow={false} receiveShadow={false}>
+        <boxGeometry args={[wallThickness, wallHeight, l]} />
+        <primitive object={wallMaterial} attach="material" />
+      </mesh>
+    </group>
+  );
+};
+
+const StaticFurniture3DItem = ({ item }: { item: any }) => {
+  const modelPath = getModelForType(item.itemId);
+  const { scene } = useGLTF(modelPath);
+  
+  const clonedScene = useMemo(() => scene.clone(), [scene]);
+
+  const material = useMemo(() => {
+    const isWireframe = item.shading === 'wireframe';
+    const isFlat = item.shading === 'flat';
+    
+    if (isFlat) return new THREE.MeshBasicMaterial({ color: item.color });
+
+    return new THREE.MeshStandardMaterial({
+      color: Math.random() > 0.5 ? item.color : item.color, // DB stores the color
+      roughness: 0.3,
+      metalness: 0.1,
+      wireframe: isWireframe
+    });
+  }, [item.color, item.shading]);
+
+  // Apply materials
+  useMemo(() => {
+    clonedScene.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.material = material;
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+  }, [clonedScene, material]);
+
+  const scaleY = item.scale?.y || 1;
+  const w = (item.itemId === 'Sofa' ? 200 : item.itemId === 'Bed' ? 160 : item.itemId === 'Table' ? 120 : 50) * scaleY;
+  const d = (item.itemId === 'Sofa' ? 90 : item.itemId === 'Bed' ? 200 : item.itemId === 'Table' ? 80 : 50) * scaleY;
+  const h = (item.itemId === 'Chair' ? 90 : 75) * scaleY;
+
+  const scaleVector = useMemo(() => {
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = box.getSize(new THREE.Vector3());
+    if (size.x === 0 || size.y === 0 || size.z === 0) return [1, 1, 1] as [number, number, number];
+    return [w / size.x, h / size.y, d / size.z] as [number, number, number];
+  }, [scene, w, h, d]);
+
+  const rad = (- (item.rotation?.y || 0) * Math.PI) / 180;
+
+  return (
+    <group position={[item.position.x, 0, item.position.z]} rotation={[0, rad, 0]}>
+      <primitive object={clonedScene} scale={scaleVector} />
+    </group>
+  );
+};
+
+export const DesignThumbnail3D = ({ design }: { design: any }) => {
+  if (!design || !design.roomConfig) {
+    return <div className="w-full h-full bg-zinc-200 dark:bg-zinc-800" />;
+  }
+
+  const { width = 500, length = 500, color = "#ffffff", wallColor = "#cbd5e1", shading = 'standard' } = design.roomConfig;
+  const maxSize = Math.max(width, length);
+
+  return (
+    <div className="w-full h-full bg-slate-900 pointer-events-none">
+      <Canvas
+        shadows
+        camera={{
+          position: [maxSize * 1.5, maxSize * 1.5, maxSize * 1.5],
+          fov: 45,
+          near: 1,
+          far: 5000
+        }}
+        gl={{ antialias: true }}
+      >
+        <color attach="background" args={['#0f172a']} />
+        <ambientLight intensity={0.6} />
+        <directionalLight position={[maxSize, 1000, maxSize]} intensity={1.2} castShadow />
+
+        <Suspense fallback={null}>
+          <group position={[-width / 2, 0, -length / 2]}>
+            <StaticRoom3D 
+              width={width} 
+              length={length} 
+              floorColor={color} 
+              wallColor={wallColor} 
+              shading={shading} 
+            />
+            {design.furnitureLayout?.map((item: any) => (
+              <StaticFurniture3DItem key={item.id || Math.random()} item={item} />
+            ))}
+          </group>
+          <Environment preset="city" />
+        </Suspense>
+      </Canvas>
+    </div>
+  );
+};

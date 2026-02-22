@@ -142,8 +142,12 @@ export async function DELETE(
       return NextResponse.json({ message: "Design not found" }, { status: 404 });
     }
 
-    if (design.userId.toString() !== (session.user as any).id) {
-      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    const sessionUserId = (session.user as any).id;
+    const designUserId = design.userId.toString();
+    console.log('[DELETE] sessionUserId:', sessionUserId, 'designUserId:', designUserId);
+
+    if (!sessionUserId || designUserId !== sessionUserId) {
+      return NextResponse.json({ message: `Forbidden: design owned by ${designUserId}, session is ${sessionUserId}` }, { status: 403 });
     }
 
     await Design.findByIdAndDelete(id);

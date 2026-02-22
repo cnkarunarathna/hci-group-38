@@ -25,7 +25,10 @@ function EditorContent() {
   const [designName, setDesignName] = useState(`Design ${new Date().toLocaleDateString()}`);
 
   useEffect(() => {
-    if (designId && status === 'authenticated') {
+    if (status !== 'authenticated') return;
+
+    if (designId) {
+      // Load existing design
       const fetchDesign = async () => {
         setIsLoading(true);
         try {
@@ -34,8 +37,6 @@ function EditorContent() {
             const data = await res.json();
             setDesignName(data.name);
             setRoomConfig(data.roomConfig);
-            // We need to bypass the history for the initial load 
-            // Setting the store directly for initial load is better done via a dedicated action
             useStore.setState({ 
               furnitureLayout: data.furnitureLayout,
               history: [{ furnitureLayout: data.furnitureLayout }],
@@ -50,6 +51,16 @@ function EditorContent() {
         }
       };
       fetchDesign();
+    } else {
+      // New design — reset store to blank defaults so previous work doesn't bleed in
+      setDesignName(`Design ${new Date().toLocaleDateString()}`);
+      setRoomConfig({ width: 500, length: 500, colorScheme: '#f1f5f9', wallColor: '#cbd5e1', shading: 'standard' });
+      useStore.setState({
+        furnitureLayout: [],
+        history: [],
+        historyIndex: -1,
+        activeItem: null
+      });
     }
   }, [designId, status, setRoomConfig]);
 

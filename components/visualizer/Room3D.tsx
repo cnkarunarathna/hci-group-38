@@ -1,8 +1,36 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useStore } from '@/store/useStore';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const AutoHidingWall = ({ position, args, material, hideCondition }: {
+  position: [number, number, number];
+  args: [number, number, number];
+  material: THREE.Material;
+  hideCondition: (camPos: THREE.Vector3) => boolean;
+}) => {
+  const meshRef = useRef<THREE.Mesh>(null!);
+  
+  useFrame((state) => {
+    if (meshRef.current) {
+      meshRef.current.visible = !hideCondition(state.camera.position);
+    }
+  });
+
+  return (
+    <mesh
+      ref={meshRef}
+      position={position}
+      castShadow={false}
+      receiveShadow={false}
+    >
+      <boxGeometry args={args} />
+      <primitive object={material} attach="material" />
+    </mesh>
+  );
+};
 
 export const Room3D = () => {
   const { roomConfig } = useStore();
@@ -13,26 +41,31 @@ export const Room3D = () => {
   const l = roomConfig.length;
 
   // ✅ Stable floor material
-  const floorMaterial = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: roomConfig.colorScheme,
-        roughness: 1,
-        metalness: 0,
-      }),
-    [roomConfig.colorScheme]
-  );
+  const floorMaterial = useMemo(() => {
+    if (roomConfig.shading === 'flat') {
+      return new THREE.MeshBasicMaterial({ color: roomConfig.colorScheme, side: THREE.DoubleSide });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: roomConfig.colorScheme,
+      roughness: 1,
+      metalness: 0,
+      wireframe: roomConfig.shading === 'wireframe',
+      side: THREE.DoubleSide
+    });
+  }, [roomConfig.colorScheme, roomConfig.shading]);
 
   // ✅ Clean wall material (NO transparency, NO DoubleSide)
-  const wallMaterial = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#f1f5f9',
-        roughness: 1,
-        metalness: 0,
-      }),
-    []
-  );
+  const wallMaterial = useMemo(() => {
+    if (roomConfig.shading === 'flat') {
+      return new THREE.MeshBasicMaterial({ color: roomConfig.wallColor });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: roomConfig.wallColor,
+      roughness: 1,
+      metalness: 0,
+      wireframe: roomConfig.shading === 'wireframe'
+    });
+  }, [roomConfig.wallColor, roomConfig.shading]);
 
   return (
     <group>
@@ -49,44 +82,36 @@ export const Room3D = () => {
       {/* ================= WALLS ================= */}
 
       {/* Back Wall */}
-      <mesh
+      <AutoHidingWall
         position={[w / 2, wallHeight / 2, l]}
-        castShadow={false}
-        receiveShadow={false}
-      >
-        <boxGeometry args={[w, wallHeight, wallThickness]} />
-        <primitive object={wallMaterial} attach="material" />
-      </mesh>
+        args={[w, wallHeight, wallThickness]}
+        material={wallMaterial}
+        hideCondition={(camPos) => camPos.z > 0}
+      />
 
       {/* Front Wall */}
-      <mesh
+      <AutoHidingWall
         position={[w / 2, wallHeight / 2, 0]}
-        castShadow={false}
-        receiveShadow={false}
-      >
-        <boxGeometry args={[w, wallHeight, wallThickness]} />
-        <primitive object={wallMaterial} attach="material" />
-      </mesh>
+        args={[w, wallHeight, wallThickness]}
+        material={wallMaterial}
+        hideCondition={(camPos) => camPos.z < 0}
+      />
 
       {/* Left Wall */}
-      <mesh
+      <AutoHidingWall
         position={[0, wallHeight / 2, l / 2]}
-        castShadow={false}
-        receiveShadow={false}
-      >
-        <boxGeometry args={[wallThickness, wallHeight, l]} />
-        <primitive object={wallMaterial} attach="material" />
-      </mesh>
+        args={[wallThickness, wallHeight, l]}
+        material={wallMaterial}
+        hideCondition={(camPos) => camPos.x < 0}
+      />
 
       {/* Right Wall */}
-      <mesh
+      <AutoHidingWall
         position={[w, wallHeight / 2, l / 2]}
-        castShadow={false}
-        receiveShadow={false}
-      >
-        <boxGeometry args={[wallThickness, wallHeight, l]} />
-        <primitive object={wallMaterial} attach="material" />
-      </mesh>
+        args={[wallThickness, wallHeight, l]}
+        material={wallMaterial}
+        hideCondition={(camPos) => camPos.x > 0}
+      />
 
       {/* ================= GRID (Z-FIGHT FIXED) ================= */}
       <gridHelper

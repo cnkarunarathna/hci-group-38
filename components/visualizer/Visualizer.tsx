@@ -1,21 +1,30 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Environment, ContactShadows } from '@react-three/drei';
 import { useStore } from '@/store/useStore';
 import { Room3D } from './Room3D';
 import { Furniture3DItem } from './Furniture3DItem';
 
+// Global shared ref to disable orbit controls during drag
+export const orbitControlsRef = { current: null as any };
+
 export const Visualizer = () => {
-  const { furnitureLayout, roomConfig } = useStore();
+  const { furnitureLayout, roomConfig, setActiveItem } = useStore();
+  const localOrbitRef = useRef<any>(null);
+
+  // Expose to window so Furniture3DItem can disable/enable during drag
+  React.useEffect(() => {
+    orbitControlsRef.current = localOrbitRef.current;
+  });
 
   const maxSize = Math.max(roomConfig.width, roomConfig.length);
 
   return (
     <div className="w-full h-full bg-slate-900 overflow-hidden relative shadow-inner flex flex-col">
       <div className="absolute top-4 left-4 bg-white/10 text-white/90 px-3 py-1 rounded-full text-xs font-mono backdrop-blur-md pointer-events-none z-10 border border-white/20">
-        3D Preview (Drag: Rotate | Scroll: Zoom)
+        3D Preview — Drag: Move | Shift+Drag: Rotate | Scroll: Zoom
       </div>
 
       <Canvas
@@ -28,8 +37,9 @@ export const Visualizer = () => {
         }}
         gl={{
           antialias: true,
-          logarithmicDepthBuffer: true // ⭐ FIXES BLACK SQUARE
+          logarithmicDepthBuffer: true
         }}
+        onPointerMissed={() => setActiveItem(null)}
       >
         <color attach="background" args={['#0f172a']} />
 
@@ -55,11 +65,10 @@ export const Visualizer = () => {
           <group position={[-roomConfig.width / 2, 0, -roomConfig.length / 2]}>
             <Room3D />
             {furnitureLayout.map((item) => (
-              <Furniture3DItem key={item.id} item={item} />
+              <Furniture3DItem key={item.id} item={item} orbitRef={localOrbitRef} />
             ))}
           </group>
 
-          {/* 🔥 FIX: reduce ContactShadows scale */}
           <ContactShadows
             position={[0, 0.01, 0]}
             opacity={0.4}
@@ -72,6 +81,7 @@ export const Visualizer = () => {
         </Suspense>
 
         <OrbitControls
+          ref={localOrbitRef}
           makeDefault
           enableDamping
           dampingFactor={0.05}

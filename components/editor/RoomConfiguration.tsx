@@ -61,6 +61,34 @@ export const RoomConfiguration = () => {
           <span className="text-sm text-slate-500 font-mono">{roomConfig.colorScheme}</span>
         </div>
       </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="wallColor" className="text-slate-600">Wall Color</Label>
+        <div className="flex items-center gap-2">
+          <Input 
+            id="wallColor" 
+            type="color" 
+            value={roomConfig.wallColor}
+            onChange={(e) => setRoomConfig({ wallColor: e.target.value })}
+            className="w-12 h-10 p-1 cursor-pointer"
+          />
+          <span className="text-sm text-slate-500 font-mono">{roomConfig.wallColor}</span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="roomShading" className="text-slate-600">Room Shading Mode</Label>
+        <select
+          id="roomShading"
+          value={roomConfig.shading}
+          onChange={(e) => setRoomConfig({ shading: e.target.value as 'standard' | 'flat' | 'wireframe' })}
+          className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <option value="standard">Standard (Realistic)</option>
+          <option value="flat">Flat (Low-poly)</option>
+          <option value="wireframe">Wireframe</option>
+        </select>
+      </div>
     </div>
   );
 };
