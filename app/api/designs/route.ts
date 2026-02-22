@@ -25,11 +25,16 @@ export async function GET(req: Request) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const designs = await Design.find({ userId: (session.user as any).id }).sort({ updatedAt: -1 });
+    const designs = await Design.find({
+      userId: (session.user as any).id,
+    }).sort({ updatedAt: -1 });
     return NextResponse.json(designs);
   } catch (error) {
     console.error("GET Designs error:", error);
-    return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json(
+      { message: "Internal Server Error" },
+      { status: 500 },
+    );
   }
 }
 
@@ -44,14 +49,21 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     // Map frontend flat state to backend nested expected objects
-    const mappedFurniture = (body.furniture || []).map((item: FurnitureItem) => ({
-      id: item.id,
-      itemId: item.type,
-      position: { x: item.x, y: 0, z: item.y }, // Backend z corresponds to frontend y
-      rotation: { x: 0, y: item.rotation, z: 0 },
-      scale: { x: item.scale, y: item.scale, z: item.scale },
-      color: item.color,
-    }));
+    const mappedFurniture = (body.furniture || []).map(
+      (item: FurnitureItem) => ({
+        id: item.id,
+        itemId: item.type,
+        modelPath: item.modelPath,
+        position: { x: item.x ?? 0, y: 0, z: item.y ?? 0 },
+        rotation: { x: 0, y: item.rotation ?? 0, z: 0 },
+        scale: { x: item.scale ?? 1, y: item.scale ?? 1, z: item.scale ?? 1 },
+        color: item.color,
+        width: item.width,
+        depth: item.depth,
+        height: item.height,
+        shading: item.shading,
+      }),
+    );
 
     const newDesign = await Design.create({
       userId: (session.user as any).id,
@@ -60,7 +72,7 @@ export async function POST(req: Request) {
         width: body.roomConfig?.width || 500,
         length: body.roomConfig?.length || 500,
         shape: "rectangle",
-        color: body.roomConfig?.colorScheme || "#ffffff"
+        color: body.roomConfig?.colorScheme || "#ffffff",
       },
       furnitureLayout: mappedFurniture,
       thumbnail: body.thumbnail || "",
@@ -70,6 +82,9 @@ export async function POST(req: Request) {
     return NextResponse.json(newDesign, { status: 201 });
   } catch (error) {
     console.error("POST Design error:", error);
-    return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json(
+      { message: "Internal Server Error" },
+      { status: 500 },
+    );
   }
 }
