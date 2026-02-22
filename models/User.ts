@@ -1,28 +1,38 @@
-import mongoose from "mongoose";
+import mongoose, { Schema, Document } from 'mongoose';
 
-const UserSchema = new mongoose.Schema(
+export interface IUser extends Document {
+  name: string;
+  email: string;
+  password?: string;
+  role: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserSchema = new Schema(
   {
     name: {
       type: String,
-      required: [true, "Please provide a name for this user."],
-      maxlength: [60, "Name cannot be more than 60 characters"],
+      required: [true, 'Please provide a name'],
     },
     email: {
       type: String,
-      required: [true, "Please provide an email for this user."],
+      required: [true, 'Please provide an email'],
       unique: true,
+      lowercase: true,
+      trim: true,
     },
     password: {
       type: String,
-      required: [true, "Please provide a password for this user."],
+      select: false, // Don't return password by default
     },
     role: {
       type: String,
-      enum: ["designer", "admin"],
-      default: "designer",
+      enum: ['designer', 'admin'],
+      default: 'designer',
     },
   },
-  { timestamps: true },
+  { timestamps: true }
 );
 
-export default mongoose.models.User || mongoose.model("User", UserSchema);
+export default mongoose.models.User || mongoose.model<IUser>('User', UserSchema);

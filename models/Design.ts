@@ -1,37 +1,39 @@
-import mongoose from "mongoose";
+import mongoose, { Schema, Document } from 'mongoose';
 
-const DesignSchema = new mongoose.Schema(
+export interface IDesign extends Document {
+  userId: mongoose.Types.ObjectId;
+  name: string;
+  description?: string;
+  roomConfig: any; // Storing the whole roomConfig object from Zustand
+  furniture: any[]; // Storing the array of furniture items from Zustand
+  thumbnail?: string; // Base64 or URL to a preview image
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const DesignSchema = new Schema(
   {
     userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      type: Schema.Types.ObjectId,
+      ref: 'User',
       required: true,
     },
     name: {
       type: String,
-      required: [true, "Please provide a name for this design."],
+      required: [true, 'Please provide a design name'],
     },
+    description: String,
     roomConfig: {
-      width: { type: Number, required: true },
-      length: { type: Number, required: true },
-      shape: { type: String, default: "rectangle" },
-      color: { type: String, default: "#ffffff" },
+      type: Schema.Types.Mixed,
+      required: true,
     },
-    furnitureLayout: [
-      {
-        id: String,
-        itemId: String,
-        position: { x: Number, y: Number, z: Number },
-        rotation: { x: Number, y: Number, z: Number },
-        scale: { x: Number, y: Number, z: Number },
-        color: String,
-      },
-    ],
-    thumbnail: {
-      type: String,
+    furniture: {
+      type: [Schema.Types.Mixed],
+      default: [],
     },
+    thumbnail: String,
   },
-  { timestamps: true },
+  { timestamps: true }
 );
 
-export default mongoose.models.Design || mongoose.model("Design", DesignSchema);
+export default mongoose.models.Design || mongoose.model<IDesign>('Design', DesignSchema);
