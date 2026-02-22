@@ -27,6 +27,7 @@ function EditorContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const designId = searchParams.get("id");
+  const isJustSaved = React.useRef(false);
 
   const { roomConfig, furnitureLayout, setRoomConfig } = useStore();
   const [isSaving, setIsSaving] = useState(false);
@@ -43,6 +44,11 @@ function EditorContent() {
     if (status !== "authenticated") return;
 
     if (designId) {
+      if (isJustSaved.current) {
+        isJustSaved.current = false;
+        return;
+      }
+
       // Load existing design
       const fetchDesign = async () => {
         setIsLoading(true);
@@ -108,6 +114,7 @@ function EditorContent() {
 
       if (!designId) {
         const savedData = await res.json();
+        isJustSaved.current = true;
         router.replace(`/editor?id=${savedData._id}`);
       }
 
