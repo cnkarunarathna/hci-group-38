@@ -1,0 +1,119 @@
+import { create } from 'zustand';
+
+export interface RoomConfig {
+  width: number; // in units (e.g., meters)
+  length: number;
+  colorScheme: string;
+}
+
+export interface FurnitureItem {
+  id: string;
+  type: string; // 'Chair', 'Table', 'Sofa', 'Bed', etc.
+  x: number; // position X in 2D
+  y: number; // position Y in 2D
+  rotation: number; // in degrees
+  scale: number; // uniform scale
+  color: string;
+  width: number; // base dimension
+  depth: number; // base dimension
+  height: number; // base dimension
+}
+
+interface EditorState {
+  roomConfig: RoomConfig;
+  furnitureLayout: FurnitureItem[];
+  activeItem: string | null;
+  history: { furnitureLayout: FurnitureItem[] }[];
+  historyIndex: number;
+  
+  // Actions
+  setRoomConfig: (config: Partial<RoomConfig>) => void;
+  addFurniture: (item: Omit<FurnitureItem, 'id'>) => void;
+  updateFurniture: (id: string, updates: Partial<FurnitureItem>) => void;
+  removeFurniture: (id: string) => void;
+  setActiveItem: (id: string | null) => void;
+  undo: () => void;
+  redo: () => void;
+}
+
+export const useStore = create<EditorState>((set, get) => ({
+  roomConfig: { width: 500, length: 500, colorScheme: '#e2e8f0' }, // Default room 500x500 cm or similar units
+  furnitureLayout: [],
+  activeItem: null,
+  history: [],
+  historyIndex: -1,
+
+  setRoomConfig: (config) => set((state) => ({ 
+    roomConfig: { ...state.roomConfig, ...config } 
+  })),
+
+  addFurniture: (item) => set((state) => {
+    const newItem = { ...item, id: crypto.randomUUID() };
+    const newLayout = [...state.furnitureLayout, newItem];
+    const newHistory = state.history.slice(0, state.historyIndex + 1);
+    return {
+      furnitureLayout: newLayout,
+      activeItem: newItem.id,
+      history: [...newHistory, { furnitureLayout: newLayout }],
+      historyIndex: newHistory.length,
+    };
+  }),
+
+  updateFurniture: (id, updates) => set((state) => {
+    const newLayout = state.furnitureLayout.map(item => 
+      item.id === id ? { ...item, ...updates } : item
+    );
+    
+    // Only push to history if significant change? 
+    // For now, we'll push every update to keep it simple, but in real app debouncing is better.
+    const newHistory = state.history.slice(0, state.historyIndex + 1);
+    return {
+      furnitureLayout: newLayout,
+      history: [...newHistory, { furnitureLayout: newLayout }],
+      historyIndex: newHistory.length,
+    };
+  }),
+
+  removeFurniture: (id) => set((state) => {
+    const newLayout = state.furnitureLayout.filter(item => item.id !== id);
+    const newHistory = state.history.slice(0, state.historyIndex + 1);
+    return {
+      furnitureLayout: newLayout,
+      activeItem: state.activeItem === id ? null : state.activeItem,
+      history: [...newHistory, { furnitureLayout: newLayout }],
+      historyIndex: newHistory.length,
+    };
+  }),
+
+  setActiveItem: (id) => set({ activeItem: id }),
+
+  undo: () => set((state) => {
+    if (state.historyIndex > 0) {
+      const newIndex = state.historyIndex - 1;
+      return {
+        furnitureLayout: state.history[newIndex].furnitureLayout,
+        historyIndex: newIndex,
+        activeItem: null, // Clear selection on undo
+      };
+    } else if (state.historyIndex === 0) {
+      return {
+        furnitureLayout: [], // Revert to initial empty state
+        historyIndex: -1,
+        activeItem: null,
+      }
+    }
+    return state;
+  }),
+
+  redo: () => set((state) => {
+    if (state.historyIndex < state.history.length - 1) {
+      const newIndex = state.historyIndex + 1;
+      return {
+        furnitureLayout: state.history[newIndex].furnitureLayout,
+        historyIndex: newIndex,
+        activeItem: null,
+      };
+    }
+    return state;
+  }),
+}));
