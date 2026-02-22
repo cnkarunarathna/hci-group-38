@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft, CreditCard, ShoppingCart } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 
 const ITEM_PRICES: Record<string, number> = {
   Sofa: 899,
@@ -159,11 +160,20 @@ export default function GalleryDesignPage({
                 </span>
               </p>
 
-              <div className="mt-8 aspect-video bg-zinc-100 dark:bg-zinc-800 rounded-xl flex items-center justify-center border border-dashed border-zinc-300">
-                <p className="text-sm text-zinc-400">
-                  3D Interactive Preview Unavailable
-                </p>
-              </div>
+              <Card className="flex flex-col h-[500px] lg:h-[700px] border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden bg-slate-900 rounded-xl relative group">
+                {design?.roomConfig && design?.furnitureLayout ? (
+                  <ReadOnlyVisualizer
+                    roomConfig={design.roomConfig}
+                    furnitureLayout={design.furnitureLayout}
+                  />
+                ) : (
+                  <div className="flex-1 flex items-center justify-center border-2 border-dashed border-slate-700 m-6 rounded-xl relative">
+                    <div className="text-slate-500 font-medium">
+                      Loading 3D Interactive Preview...
+                    </div>
+                  </div>
+                )}
+              </Card>
 
               <div className="mt-8 grid grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-900/10 border border-orange-100 dark:border-orange-900/30">
