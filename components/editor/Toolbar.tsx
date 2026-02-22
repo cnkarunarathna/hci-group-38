@@ -26,6 +26,7 @@ export const Toolbar = () => {
       width: config.width,
       depth: config.depth,
       height: config.height,
+      shading: 'standard'
     });
   };
 

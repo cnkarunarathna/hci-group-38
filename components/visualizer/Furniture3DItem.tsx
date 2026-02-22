@@ -1,19 +1,66 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useRef, useState, useCallback } from 'react';
 import { FurnitureItem, useStore } from '@/store/useStore';
 import * as THREE from 'three';
+import { useGLTF } from '@react-three/drei';
+import { useThree, useFrame } from '@react-three/fiber';
 
-export const Furniture3DItem = ({ item }: { item: FurnitureItem }) => {
-  const { activeItem, setActiveItem } = useStore();
+// Pre-load common models so they are ready instantly
+useGLTF.preload('/models/chairModernCushion.glb');
+useGLTF.preload('/models/tableCoffee.glb');
+useGLTF.preload('/models/loungeSofa.glb');
+useGLTF.preload('/models/bedDouble.glb');
+
+const getModelForType = (type: string) => {
+  switch (type) {
+    case 'Chair': return '/models/chairModernCushion.glb';
+    case 'Table': return '/models/tableCoffee.glb';
+    case 'Sofa': return '/models/loungeSofa.glb';
+    case 'Bed': return '/models/bedDouble.glb';
+    default: return '/models/tableCoffee.glb';
+  }
+};
+
+// Shared floor plane for raycasting
+const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+export const Furniture3DItem = ({ item, orbitRef }: { item: FurnitureItem; orbitRef?: React.RefObject<any> }) => {
+  const { activeItem, setActiveItem, updateFurniture } = useStore();
   const isActive = activeItem === item.id;
+  const groupRef = useRef<THREE.Group>(null);
+  const { camera, gl } = useThree();
+
+  // Drag state
+  const isDragging = useRef(false);
+  const isRotating = useRef(false);
+  const dragStartPos = useRef(new THREE.Vector3());
+  const itemStartPos = useRef({ x: item.x, y: item.y });
+  const rotateStartX = useRef(0);
+  const rotateStartAngle = useRef(0);
+
+  const modelPath = item.modelPath ?? getModelForType(item.type);
+  const { scene } = useGLTF(modelPath);
+  
+  const clonedScene = useMemo(() => scene.clone(), [scene]);
 
   const { material, activeMaterial } = useMemo(() => {
+    const isWireframe = item.shading === 'wireframe';
+    const isFlat = item.shading === 'flat';
+    
+    if (isFlat) {
+       return {
+         material: new THREE.MeshBasicMaterial({ color: item.color }),
+         activeMaterial: new THREE.MeshBasicMaterial({ color: '#3b82f6' })
+       };
+    }
+
     return {
       material: new THREE.MeshStandardMaterial({
         color: item.color,
         roughness: 0.3,
         metalness: 0.1,
+        wireframe: isWireframe
       }),
       activeMaterial: new THREE.MeshStandardMaterial({
         color: item.color,
@@ -21,43 +68,122 @@ export const Furniture3DItem = ({ item }: { item: FurnitureItem }) => {
         metalness: 0.1,
         emissive: new THREE.Color('#3b82f6'),
         emissiveIntensity: 0.3,
+        wireframe: isWireframe
       })
     };
-  }, [item.color]);
+  }, [item.color, item.shading]);
 
-  // Calculate scaled dimensions
+  useEffect(() => {
+    clonedScene.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.material = isActive ? activeMaterial : material;
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+  }, [clonedScene, isActive, material, activeMaterial]);
+
   const w = item.width * item.scale;
   const d = item.depth * item.scale;
   const h = item.height * item.scale;
 
-  // Transform 2D coordinates and rotation to 3D space
-  // Rotation in 2D is clockwise. 3D rotates around Y axis.
+  const scaleVector = useMemo(() => {
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = box.getSize(new THREE.Vector3());
+    if (size.x === 0 || size.y === 0 || size.z === 0) return [1, 1, 1] as [number, number, number];
+    return [w / size.x, h / size.y, d / size.z] as [number, number, number];
+  }, [scene, w, h, d]);
+
   const rad = (-item.rotation * Math.PI) / 180;
 
+  // Get floor intersection point from pointer event
+  const getFloorPoint = useCallback((e: any): THREE.Vector3 | null => {
+    const rect = gl.domElement.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    const pt = new THREE.Vector3();
+    raycaster.ray.intersectPlane(FLOOR_PLANE, pt);
+    return pt;
+  }, [camera, gl]);
+
+  // Pointer move on the window for drag/rotate
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (!isActive) return;
+
+      if (isDragging.current) {
+        const pt = getFloorPoint(e);
+        if (!pt) return;
+        const dx = pt.x - dragStartPos.current.x;
+        const dz = pt.z - dragStartPos.current.z;
+        updateFurniture(item.id, {
+          x: itemStartPos.current.x + dx,
+          y: itemStartPos.current.y + dz,
+        });
+      }
+
+      if (isRotating.current) {
+        const dx = e.clientX - rotateStartX.current;
+        const newRotation = rotateStartAngle.current - dx * 0.5; // 0.5 degrees per pixel
+        updateFurniture(item.id, { rotation: newRotation });
+      }
+    };
+
+    const onUp = () => {
+      isDragging.current = false;
+      isRotating.current = false;
+      document.body.style.cursor = 'auto';
+      if (orbitRef?.current) orbitRef.current.enabled = true;
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [isActive, item.id, getFloorPoint, updateFurniture]);
+
   return (
-    <mesh
-      position={[item.x, h / 2, item.y]}
+    <group
+      ref={groupRef}
+      position={[item.x, 0, item.y]}
       rotation={[0, rad, 0]}
-      castShadow
-      receiveShadow
-      onClick={(e) => {
+      onPointerDown={(e) => {
         e.stopPropagation();
         setActiveItem(item.id);
+
+        if (e.shiftKey) {
+          // Shift + drag = rotate
+          isRotating.current = true;
+          rotateStartX.current = e.nativeEvent.clientX;
+          rotateStartAngle.current = item.rotation;
+          document.body.style.cursor = 'ew-resize';
+          if (orbitRef?.current) orbitRef.current.enabled = false;
+        } else if (e.button === 0) {
+          // Left-click drag = move
+          const pt = getFloorPoint(e.nativeEvent);
+          if (pt) {
+            isDragging.current = true;
+            dragStartPos.current.copy(pt);
+            itemStartPos.current = { x: item.x, y: item.y };
+            document.body.style.cursor = 'grabbing';
+            if (orbitRef?.current) orbitRef.current.enabled = false;
+          }
+        }
       }}
-      onPointerOver={(e) => {
-        document.body.style.cursor = 'pointer';
+      onPointerOver={() => {
+        if (isActive) document.body.style.cursor = 'grab';
+        else document.body.style.cursor = 'pointer';
       }}
-      onPointerOut={(e) => {
-        document.body.style.cursor = 'auto';
+      onPointerOut={() => {
+        if (!isDragging.current && !isRotating.current)
+          document.body.style.cursor = 'auto';
       }}
     >
-      {/* Simple Box Representation. For a real app we would load glTF models based on item.type */}
-      {item.type === 'Table' && item.width === item.depth ? (
-        <cylinderGeometry args={[w / 2, w / 2, h, 32]} />
-      ) : (
-        <boxGeometry args={[w, h, d]} />
-      )}
-      <primitive object={isActive ? activeMaterial : material} attach="material" />
-    </mesh>
+      <primitive object={clonedScene} scale={scaleVector} />
+    </group>
   );
 };

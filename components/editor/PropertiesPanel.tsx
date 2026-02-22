@@ -99,6 +99,20 @@ export const PropertiesPanel = () => {
           <span className="text-sm text-slate-500 font-mono flex-1 uppercase">{item.color}</span>
         </div>
       </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="itemShading" className="text-slate-600">Shading Mode</Label>
+        <select
+          id="itemShading"
+          value={item.shading || 'standard'}
+          onChange={(e) => updateFurniture(item.id, { shading: e.target.value as 'standard' | 'flat' | 'wireframe' })}
+          className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <option value="standard">Standard (Realistic)</option>
+          <option value="flat">Flat (Low-poly)</option>
+          <option value="wireframe">Wireframe</option>
+        </select>
+      </div>
     </div>
   );
 };

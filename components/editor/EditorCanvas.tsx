@@ -47,8 +47,8 @@ export const EditorCanvas = () => {
     (e.target as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
-  const handleCanvasClick = () => {
-    if (!isDragging) {
+  const handleCanvasClick = (e: React.PointerEvent) => {
+    if (!isDragging && e.target === e.currentTarget) {
       setActiveItem(null);
     }
   };
@@ -56,12 +56,13 @@ export const EditorCanvas = () => {
   return (
     <div 
       className="relative bg-slate-100 w-full h-full overflow-hidden border border-slate-300 rounded shadow-inner flex items-center justify-center"
-      onClick={handleCanvasClick}
+      onPointerDown={handleCanvasClick}
     >
       {/* Container that represents the room itself, centered */}
       <div 
         ref={canvasRef}
         className="relative bg-white shadow-xl transition-all"
+        onPointerDown={handleCanvasClick}
         style={{ 
           width: `${roomConfig.width}px`, 
           height: `${roomConfig.length}px`,

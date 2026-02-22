@@ -3,12 +3,17 @@ import { create } from 'zustand';
 export interface RoomConfig {
   width: number; // in units (e.g., meters)
   length: number;
-  colorScheme: string;
+  colorScheme: string; // Floor color
+  wallColor: string; // Wall color
+  shading: 'standard' | 'flat' | 'wireframe';
 }
+
+export type ShadingType = 'standard' | 'flat' | 'wireframe';
 
 export interface FurnitureItem {
   id: string;
   type: string; // 'Chair', 'Table', 'Sofa', 'Bed', etc.
+  modelPath?: string; // optional GLB path, e.g. '/models/chairDesk.glb'
   x: number; // position X in 2D
   y: number; // position Y in 2D
   rotation: number; // in degrees
@@ -17,6 +22,7 @@ export interface FurnitureItem {
   width: number; // base dimension
   depth: number; // base dimension
   height: number; // base dimension
+  shading: ShadingType;
 }
 
 interface EditorState {
@@ -37,7 +43,7 @@ interface EditorState {
 }
 
 export const useStore = create<EditorState>((set, get) => ({
-  roomConfig: { width: 500, length: 500, colorScheme: '#e2e8f0' }, // Default room 500x500 cm or similar units
+  roomConfig: { width: 500, length: 500, colorScheme: '#e2e8f0', wallColor: '#f1f5f9', shading: 'standard' }, // Default room 500x500 cm or similar units
   furnitureLayout: [],
   activeItem: null,
   history: [],
