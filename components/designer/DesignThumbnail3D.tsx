@@ -17,7 +17,7 @@ const getModelForType = (type: string) => {
     case 'Table': return '/models/tableCoffee.glb';
     case 'Sofa': return '/models/loungeSofa.glb';
     case 'Bed': return '/models/bedDouble.glb';
-    default: return '/models/cardboardBoxClosed.glb'; // Fallback
+    default: return '/models/tableCoffee.glb'; // Fallback
   }
 };
 

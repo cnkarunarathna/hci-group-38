@@ -10,7 +10,7 @@ import { ModelBrowser } from '@/components/editor/ModelBrowser';
 import { useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Save, Loader2, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, LayoutGrid, Box, LayoutDashboard } from 'lucide-react';
 import Link from 'next/link';
 import { useStore } from '@/store/useStore';
 
@@ -25,6 +25,7 @@ function EditorContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [designName, setDesignName] = useState(`Design ${new Date().toLocaleDateString()}`);
   const [showBrowser, setShowBrowser] = useState(true);
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -130,6 +131,28 @@ function EditorContent() {
           />
         </div>
         <div className="flex items-center gap-3">
+          {/* 2D / 3D toggle */}
+          <div className="flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5 gap-0.5">
+            <Button
+              variant={viewMode === '2d' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="gap-1.5 h-8 px-3 text-xs"
+              onClick={() => setViewMode('2d')}
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              2D
+            </Button>
+            <Button
+              variant={viewMode === '3d' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="gap-1.5 h-8 px-3 text-xs"
+              onClick={() => setViewMode('3d')}
+            >
+              <Box className="h-3.5 w-3.5" />
+              3D
+            </Button>
+          </div>
+
           <Button
             variant={showBrowser ? 'secondary' : 'outline'}
             size="sm"
@@ -165,21 +188,23 @@ function EditorContent() {
         <main className="flex-1 flex flex-col relative w-full h-full bg-slate-100 overflow-hidden">
           <Toolbar />
           
-          <div className="flex-1 flex p-4 gap-4 overflow-hidden relative w-full h-full">
-            {/* Left: 2D Editor Canvas */}
-            <div className="w-1/2 h-full bg-white shadow-lg border border-slate-200 rounded-lg overflow-hidden flex flex-col relative">
-              <div className="absolute top-2 left-2 bg-slate-800/80 text-white px-2 py-1 rounded text-xs font-medium z-10 backdrop-blur-sm">
-                2D Floor Plan
+          <div className="flex-1 p-4 overflow-hidden relative w-full h-full">
+            {viewMode === '2d' ? (
+              /* 2D Editor Canvas */
+              <div className="w-full h-full bg-white shadow-lg border border-slate-200 rounded-lg overflow-hidden flex flex-col relative">
+                <div className="absolute top-2 left-2 bg-slate-800/80 text-white px-2 py-1 rounded text-xs font-medium z-10 backdrop-blur-sm">
+                  2D Floor Plan
+                </div>
+                <div className="flex-1 overflow-auto flex items-center justify-center p-8 bg-slate-100 relative">
+                  <EditorCanvas />
+                </div>
               </div>
-              <div className="flex-1 overflow-auto flex items-center justify-center p-8 bg-slate-100 relative">
-                <EditorCanvas />
+            ) : (
+              /* 3D Visualizer */
+              <div className="w-full h-full rounded-lg shadow-lg border border-slate-700 overflow-hidden relative">
+                <Visualizer />
               </div>
-            </div>
-
-            {/* Right: 3D Visualizer */}
-            <div className="w-1/2 h-full rounded-lg shadow-lg border border-slate-700 overflow-hidden relative">
-               <Visualizer />
-            </div>
+            )}
           </div>
         </main>
 
