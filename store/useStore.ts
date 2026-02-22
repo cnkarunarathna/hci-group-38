@@ -13,6 +13,7 @@ export type ShadingType = 'standard' | 'flat' | 'wireframe';
 export interface FurnitureItem {
   id: string;
   type: string; // 'Chair', 'Table', 'Sofa', 'Bed', etc.
+  modelPath?: string; // optional GLB path, e.g. '/models/chairDesk.glb'
   x: number; // position X in 2D
   y: number; // position Y in 2D
   rotation: number; // in degrees

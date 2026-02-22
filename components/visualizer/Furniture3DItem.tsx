@@ -39,7 +39,7 @@ export const Furniture3DItem = ({ item, orbitRef }: { item: FurnitureItem; orbit
   const rotateStartX = useRef(0);
   const rotateStartAngle = useRef(0);
 
-  const modelPath = getModelForType(item.type);
+  const modelPath = item.modelPath ?? getModelForType(item.type);
   const { scene } = useGLTF(modelPath);
   
   const clonedScene = useMemo(() => scene.clone(), [scene]);

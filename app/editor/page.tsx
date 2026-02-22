@@ -6,10 +6,11 @@ import { RoomConfiguration } from '@/components/editor/RoomConfiguration';
 import { PropertiesPanel } from '@/components/editor/PropertiesPanel';
 import { EditorCanvas } from '@/components/editor/EditorCanvas';
 import { Visualizer } from '@/components/visualizer/Visualizer';
+import { ModelBrowser } from '@/components/editor/ModelBrowser';
 import { useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Save, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, LayoutGrid } from 'lucide-react';
 import Link from 'next/link';
 import { useStore } from '@/store/useStore';
 
@@ -23,6 +24,7 @@ function EditorContent() {
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [designName, setDesignName] = useState(`Design ${new Date().toLocaleDateString()}`);
+  const [showBrowser, setShowBrowser] = useState(true);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -128,6 +130,16 @@ function EditorContent() {
           />
         </div>
         <div className="flex items-center gap-3">
+          <Button
+            variant={showBrowser ? 'secondary' : 'outline'}
+            size="sm"
+            className="gap-2"
+            onClick={() => setShowBrowser((v) => !v)}
+            title="Toggle Model Browser"
+          >
+            <LayoutGrid className="h-4 w-4" />
+            Models
+          </Button>
           <Button 
             variant="default" 
             className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
@@ -170,6 +182,20 @@ function EditorContent() {
             </div>
           </div>
         </main>
+
+        {/* Right Sidebar - Model Browser */}
+        {showBrowser && (
+          <aside className="w-72 flex-shrink-0 border-l border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
+            <div className="px-4 py-3 border-b border-slate-200 bg-white flex items-center gap-2">
+              <LayoutGrid className="h-4 w-4 text-blue-600" />
+              <span className="text-sm font-semibold text-slate-700">Model Browser</span>
+              <span className="ml-auto text-xs text-slate-400">61 models</span>
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <ModelBrowser />
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );
