@@ -30,6 +30,10 @@ const DesignSchema = new mongoose.Schema(
     thumbnail: {
       type: String,
     },
+    isPublished: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );

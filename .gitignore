@@ -23,7 +23,8 @@
 # misc
 .DS_Store
 *.pem
-
+Coursework brief, PUSL3122, 2025-2026 (1).txt
+PUSL3122 FAQ.pdf
 # debug
 npm-debug.log*
 yarn-debug.log*

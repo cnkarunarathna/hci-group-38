@@ -91,6 +91,30 @@ Customers are public users who can register themselves on the platform to explor
 
 ---
 
+## User Stories
+
+The following user stories drive the UI/UX design and ensure the application fulfills the needs of each distinct demographic while maintaining strong HCI principles (efficiency, learnability, and satisfaction).
+
+### Admin Stories
+
+1. **As an Admin**, I want to manually provision and manage Designer accounts so that I can control who has access to professional layout tools, maintaining a high standard of quality.
+2. **As an Admin**, I want to view and moderate the public design gallery so that I can remove inappropriate or low-quality layouts, protecting the platform's reputation.
+
+### Designer Stories
+
+1. **As a Designer**, I want to intuitively drag-and-drop furniture in a 2D editor and immediately preview it in 3D so that I can rapidly iterate on room concepts.
+2. **As a Designer**, I want to publish my finalized, high-quality room designs to a public-facing gallery so that potential customers can view my portfolio and purchase the furniture.
+3. **As a Designer**, I want robust undo/redo controls and visual feedback for errors (like overlapping walls) so that I can design efficiently without frustration.
+
+### Customer Stories
+
+1. **As a Customer**, I want to browse a visually appealing gallery of published 3D room layouts so that I can find inspiration for my own home.
+2. **As a Customer**, I want to be able to save my favorite designs to my profile so that I can easily revisit them later before making a purchase decision.
+3. **As a Customer**, I want a clear, secure, and intuitive checkout experience using the PayHere Sandbox so that I can confidently pay an advance fee to reserve my chosen furniture layout.
+4. **As a Customer**, I want to view my past advance payment history in my dashboard so that I have a clear record of my transactions with the store.
+
+---
+
 ## System Architecture
 
 ### Frontend
