@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -10,7 +9,28 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Store, Eye, ArrowRight } from "lucide-react";
+import { Store, Eye, ArrowRight, Cuboid } from "lucide-react";
+import { motion } from "framer-motion";
+import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
+
+const container = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const item = {
+  hidden: { opacity: 0, y: 20 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring" as const, stiffness: 300, damping: 24 },
+  },
+};
 
 export default function PublicMarketplace() {
   const router = useRouter();
@@ -36,79 +56,107 @@ export default function PublicMarketplace() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <header className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 p-6 shadow-sm">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-full text-orange-600 dark:text-orange-400">
-              <Store className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold">Public Design Marketplace</h1>
-              <p className="text-xs text-zinc-500">
-                Explore and purchase concepts from our top designers.
-              </p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 font-sans selection:bg-orange-500/30">
+      <main className="max-w-7xl mx-auto px-6 py-16">
+        <div className="flex items-center justify-between mb-10">
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">
+            Discover Premium Room Layouts
+          </h2>
+          <span className="text-sm font-medium text-zinc-500 bg-zinc-100 dark:bg-zinc-900 px-3 py-1 rounded-full border border-zinc-200 dark:border-zinc-800">
+            {designs.length} Available
+          </span>
         </div>
-      </header>
 
-      <main className="max-w-6xl mx-auto p-6 mt-8">
         {loading ? (
-          <div className="text-center py-20 text-zinc-500">
-            Loading marketplace...
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="animate-pulse flex flex-col h-[400px] bg-zinc-200 dark:bg-zinc-800 rounded-3xl"
+              />
+            ))}
           </div>
         ) : designs.length === 0 ? (
-          <div className="text-center py-20 bg-white dark:bg-zinc-900 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-800">
-            <h2 className="text-lg font-semibold text-zinc-700 dark:text-zinc-300">
-              No public designs yet.
+          <div className="text-center py-32 bg-white dark:bg-zinc-900 rounded-3xl border border-dashed border-zinc-300 dark:border-zinc-800 shadow-sm">
+            <Store className="w-12 h-12 text-zinc-300 dark:text-zinc-700 mx-auto mb-4" />
+            <h2 className="text-xl font-bold text-zinc-700 dark:text-zinc-300">
+              No public designs yet
             </h2>
-            <p className="text-sm text-zinc-500 mt-2">
-              Check back later when designers have published their work.
+            <p className="text-zinc-500 mt-2 max-w-md mx-auto">
+              Our designers are hard at work creating beautiful spaces. Please
+              check back later for new inventory.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <motion.div
+            variants={container}
+            initial="hidden"
+            animate="show"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+          >
             {designs.map((design) => (
-              <Card
-                key={design._id}
-                className="overflow-hidden flex flex-col group cursor-pointer hover:border-orange-500/50 transition-colors"
-                onClick={() => router.push(`/marketplace/${design._id}`)}
-              >
-                <div className="aspect-video bg-zinc-100 dark:bg-zinc-800 border-b relative">
-                  {/* Placeholder for real thumbnail if available, otherwise just an icon */}
-                  {design.thumbnail ? (
-                    <img
-                      src={design.thumbnail}
-                      alt={design.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-zinc-300 group-hover:scale-105 transition-transform duration-500">
-                      <Eye className="w-10 h-10 opacity-50" />
+              <motion.div variants={item} key={design._id}>
+                <Card
+                  onClick={() => router.push(`/marketplace/${design._id}`)}
+                  className="h-[460px] overflow-hidden flex flex-col group cursor-pointer border-zinc-200/60 dark:border-zinc-800/60 hover:border-orange-500/50 hover:shadow-2xl hover:shadow-orange-500/10 transition-all duration-500 rounded-3xl bg-white dark:bg-zinc-900/50 backdrop-blur-sm"
+                >
+                  <div className="h-[260px] bg-slate-100 dark:bg-slate-900 border-b border-zinc-100 dark:border-zinc-800 relative overflow-hidden">
+                    {/* Hover Overlay */}
+                    <div className="absolute inset-0 bg-zinc-900/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10 flex pt-4 justify-center pointer-events-none">
+                      <div className="flex items-center gap-2 bg-white/90 text-zinc-900 px-5 py-2.0 rounded-full font-semibold text-xs transform -translate-y-4 group-hover:translate-y-0 transition-all duration-300 shadow-xl h-8">
+                        <Eye className="w-3 h-3" />
+                        View Details & Checkout
+                      </div>
                     </div>
-                  )}
-                </div>
-                <CardHeader className="pb-3 flex-1">
-                  <CardTitle className="text-lg leading-tight truncate">
-                    {design.name}
-                  </CardTitle>
-                  <CardDescription className="text-xs mt-1">
-                    Designed by{" "}
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                      {design.userId?.name || "Unknown"}
-                    </span>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pb-4 pt-0 flex justify-between items-center mt-2">
-                  <span className="text-sm font-semibold text-orange-600">
-                    {design.furnitureLayout?.length || 0} Items
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-orange-500 transition-colors" />
-                </CardContent>
-              </Card>
+                    {/* 3D Interactive Preview instead of an image */}
+                    {design?.roomConfig && design?.furnitureLayout ? (
+                      <div className="w-full h-full pointer-events-none">
+                        <ReadOnlyVisualizer
+                          roomConfig={design.roomConfig}
+                          furnitureLayout={design.furnitureLayout}
+                          mini={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center text-zinc-300 group-hover:scale-105 transition-transform duration-700 ease-out">
+                        <Cuboid className="w-16 h-16 opacity-30 group-hover:opacity-50 transition-opacity duration-500" />
+                      </div>
+                    )}
+                  </div>
+                  <CardHeader className="p-6 pb-2">
+                    <div className="flex justify-between items-start gap-4 mb-2">
+                      <CardTitle className="text-xl font-bold leading-tight line-clamp-2 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                        {design.name}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-sm flex items-center gap-2">
+                      <div className="w-5 h-5 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold text-zinc-600 dark:text-zinc-400">
+                        {design.userId?.name?.charAt(0) || "U"}
+                      </div>
+                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                        {design.userId?.name || "Unknown Designer"}
+                      </span>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6 pt-4 mt-auto">
+                    <div className="flex justify-between items-center pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+                      <div className="flex flex-col">
+                        <span className="text-xs text-zinc-500 font-medium uppercase tracking-wider mb-1">
+                          Configuration
+                        </span>
+                        <span className="text-sm font-bold text-zinc-900 dark:text-white">
+                          {design.furnitureLayout?.length || 0} Furnishings
+                        </span>
+                      </div>
+                      <div className="w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-500/10 flex items-center justify-center text-orange-600 dark:text-orange-400 group-hover:bg-orange-600 group-hover:text-white transition-colors duration-300">
+                        <ArrowRight className="w-5 h-5 -rotate-45 group-hover:rotate-0 transition-transform duration-300" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         )}
       </main>
     </div>
