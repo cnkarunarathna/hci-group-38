@@ -29,6 +29,7 @@ export function Header() {
 
         <nav className="hidden md:flex gap-8 text-sm font-medium text-zinc-600 dark:text-zinc-400">
           {[
+            { label: "Marketplace", href: "/marketplace" },
             { label: "Features", href: "/#features" },
             { label: "How it Works", href: "/#how-it-works" },
             { label: "Benefits", href: "/#benefits" },
@@ -85,6 +86,7 @@ export function Header() {
         >
           <div className="container mx-auto px-4 py-4 flex flex-col gap-3">
             {[
+              { label: "Marketplace", href: "/marketplace" },
               { label: "Features", href: "/#features" },
               { label: "How it Works", href: "/#how-it-works" },
               { label: "Benefits", href: "/#benefits" },
