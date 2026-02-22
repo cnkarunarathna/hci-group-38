@@ -8,21 +8,29 @@ import { ReadOnlyFurniture3DItem } from "./ReadOnlyFurniture3DItem";
 export const ReadOnlyVisualizer = ({
   roomConfig,
   furnitureLayout,
+  mini = false,
 }: {
   roomConfig: RoomConfig;
   furnitureLayout: FurnitureItem[];
+  mini?: boolean;
 }) => {
   const maxSize = Math.max(roomConfig.width, roomConfig.length);
 
   return (
-    <div className="w-full h-full bg-slate-900 border-none relative flex flex-col cursor-move rounded-b-xl overflow-hidden">
-      <div className="absolute top-4 left-4 bg-black/40 text-white/90 px-3 py-1.5 rounded-lg text-xs font-medium backdrop-blur-md pointer-events-none z-10 border border-white/10 uppercase tracking-widest flex items-center gap-2 shadow-sm">
-        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-        Interactive 3D View
-      </div>
-      <div className="absolute top-4 right-4 bg-black/40 text-white/70 px-3 py-1.5 rounded-lg text-xs font-mono backdrop-blur-md pointer-events-none z-10 border border-white/10 shadow-sm flex items-center gap-2">
-        Drag to Rotate • Scroll to Zoom
-      </div>
+    <div
+      className={`w-full h-full relative flex flex-col cursor-move overflow-hidden ${mini ? "" : "bg-slate-900 border-none rounded-b-xl"}`}
+    >
+      {!mini && (
+        <>
+          <div className="absolute top-4 left-4 bg-black/40 text-white/90 px-3 py-1.5 rounded-lg text-xs font-medium backdrop-blur-md pointer-events-none z-10 border border-white/10 uppercase tracking-widest flex items-center gap-2 shadow-sm">
+            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+            Interactive 3D View
+          </div>
+          <div className="absolute top-4 right-4 bg-black/40 text-white/70 px-3 py-1.5 rounded-lg text-xs font-mono backdrop-blur-md pointer-events-none z-10 border border-white/10 shadow-sm flex items-center gap-2">
+            Drag to Rotate • Scroll to Zoom
+          </div>
+        </>
+      )}
 
       <Canvas
         shadows
@@ -36,9 +44,10 @@ export const ReadOnlyVisualizer = ({
           antialias: true,
           logarithmicDepthBuffer: true,
           toneMappingExposure: 1.2,
+          alpha: true,
         }}
       >
-        <color attach="background" args={["#0f172a"]} />
+        {!mini && <color attach="background" args={["#0f172a"]} />}
 
         {/* Studio Lighting Setup */}
         <ambientLight intensity={0.7} />

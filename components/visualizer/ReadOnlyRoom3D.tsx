@@ -4,8 +4,11 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { RoomConfig } from "@/store/useStore";
 
-export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: RoomConfig }) => {
-  const { width, length, wallColor, colorScheme } = roomConfig;
+export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
+  const width = roomConfig.width || 500;
+  const length = roomConfig.length || 500;
+  const colorScheme = roomConfig.colorScheme || roomConfig.color || "#e2e8f0";
+  const wallColor = roomConfig.wallColor || "#f1f5f9";
 
   // Pre-create materials to avoid re-creating them on every render
   const floorMaterial = useMemo(

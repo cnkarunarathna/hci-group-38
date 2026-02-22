@@ -20,9 +20,12 @@ const getModelForType = (type: string) => {
   }
 };
 
-export const ReadOnlyFurniture3DItem = ({ item }: { item: FurnitureItem }) => {
-  const modelPath = item.modelPath ?? getModelForType(item.type);
-  const { scene } = useGLTF(modelPath);
+export const ReadOnlyFurniture3DItem = ({ item }: { item: any }) => {
+  // Handle both flat FurnitureItem format and DB nested format
+  const type = item.itemId || item.type;
+  const modelPath = item.modelPath ?? getModelForType(type);
+  const gltf = useGLTF(modelPath as string) as any;
+  const scene = gltf.scene;
 
   const clonedScene = useMemo(() => scene.clone(), [scene]);
 
@@ -44,7 +47,7 @@ export const ReadOnlyFurniture3DItem = ({ item }: { item: FurnitureItem }) => {
   }, [item.color, item.shading]);
 
   React.useEffect(() => {
-    clonedScene.traverse((child) => {
+    clonedScene.traverse((child: THREE.Object3D) => {
       if (child instanceof THREE.Mesh) {
         child.material = material;
         child.castShadow = true;
@@ -53,9 +56,10 @@ export const ReadOnlyFurniture3DItem = ({ item }: { item: FurnitureItem }) => {
     });
   }, [clonedScene, material]);
 
-  const w = item.width * item.scale;
-  const d = item.depth * item.scale;
-  const h = item.height * item.scale;
+  const scale = item.scale?.x !== undefined ? item.scale.x : item.scale || 1;
+  const w = item.width * scale;
+  const d = item.depth * scale;
+  const h = item.height * scale;
 
   const { scaleVector, offsetVector } = useMemo(() => {
     const box = new THREE.Box3().setFromObject(scene);
@@ -80,10 +84,15 @@ export const ReadOnlyFurniture3DItem = ({ item }: { item: FurnitureItem }) => {
     };
   }, [scene, w, h, d]);
 
-  const rad = (-item.rotation * Math.PI) / 180;
+  const rotationY =
+    item.rotation?.y !== undefined ? item.rotation.y : item.rotation || 0;
+  const posX = item.position?.x !== undefined ? item.position.x : item.x || 0;
+  const posZ = item.position?.z !== undefined ? item.position.z : item.y || 0;
+
+  const rad = (-rotationY * Math.PI) / 180;
 
   return (
-    <group position={[item.x, 0, item.y]} rotation={[0, rad, 0]}>
+    <group position={[posX, 0, posZ]} rotation={[0, rad, 0]}>
       <group scale={scaleVector}>
         <primitive object={clonedScene} position={offsetVector} />
       </group>
