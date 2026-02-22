@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/mongodb";
 import Design from "@/models/Design";
+import { FurnitureItem } from "@/store/useStore";
 
 export async function GET(req: Request) {
   try {
@@ -42,11 +43,26 @@ export async function POST(req: Request) {
     await dbConnect();
     const body = await req.json();
 
+    // Map frontend flat state to backend nested expected objects
+    const mappedFurniture = (body.furniture || []).map((item: FurnitureItem) => ({
+      id: item.id,
+      itemId: item.type,
+      position: { x: item.x, y: 0, z: item.y }, // Backend z corresponds to frontend y
+      rotation: { x: 0, y: item.rotation, z: 0 },
+      scale: { x: item.scale, y: item.scale, z: item.scale },
+      color: item.color,
+    }));
+
     const newDesign = await Design.create({
       userId: (session.user as any).id,
       name: body.name || "Untitled Room",
-      roomConfig: body.roomConfig,
-      furnitureLayout: body.furniture || [],
+      roomConfig: {
+        width: body.roomConfig?.width || 500,
+        length: body.roomConfig?.length || 500,
+        shape: "rectangle",
+        color: body.roomConfig?.colorScheme || "#ffffff"
+      },
+      furnitureLayout: mappedFurniture,
       thumbnail: body.thumbnail || "",
       isPublished: body.isPublished || false,
     });

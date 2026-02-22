@@ -3,6 +3,15 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/mongodb";
 import Design from "@/models/Design";
+import { FurnitureItem } from "@/store/useStore";
+
+// Default item dimensions to allow recreation of Zustand state
+const ITEM_DEFAULTS: Record<string, {width: number, depth: number, height: number}> = {
+  'Chair': { width: 50, depth: 50, height: 90 },
+  'Table': { width: 120, depth: 80, height: 75 },
+  'Sofa': { width: 200, depth: 90, height: 85 },
+  'Bed': { width: 160, depth: 200, height: 50 },
+};
 
 export async function GET(
   req: Request,
@@ -11,13 +20,43 @@ export async function GET(
   try {
     const { id } = await context.params;
     await dbConnect();
-    const design = await Design.findById(id).populate("userId", "name");
+    const design = await Design.findById(id).populate("userId", "name").lean();
 
     if (!design) {
       return NextResponse.json({ message: "Design not found" }, { status: 404 });
     }
 
-    return NextResponse.json(design);
+    // Map Backend DB to flat Zustand State payload for Editor
+    const mappedFurnitureLayout: FurnitureItem[] = (design.furnitureLayout || []).map((dbItem: any) => {
+      const type = dbItem.itemId || "Table";
+      const defaults = ITEM_DEFAULTS[type] || { width: 100, depth: 100, height: 100 };
+      
+      return {
+        id: dbItem.id || dbItem._id?.toString(),
+        type: type,
+        x: dbItem.position?.x || 100,
+        y: dbItem.position?.z || 100, // Z in backend maps to Y in 2D canvas
+        rotation: dbItem.rotation?.y || 0,
+        scale: dbItem.scale?.x || 1,
+        color: dbItem.color || "#3b82f6",
+        width: defaults.width,
+        depth: defaults.depth,
+        height: defaults.height,
+      };
+    });
+
+    const mappedRoomConfig = {
+      width: design.roomConfig?.width || 500,
+      length: design.roomConfig?.length || 500,
+      colorScheme: design.roomConfig?.color || "#ffffff"
+    };
+
+    return NextResponse.json({
+      ...design,
+      roomConfig: mappedRoomConfig,
+      furnitureLayout: mappedFurnitureLayout
+    });
+
   } catch (error) {
     console.error("GET Design Error:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
@@ -46,8 +85,35 @@ export async function PUT(
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
 
-    const updates = await req.json();
-    const updatedDesign = await Design.findByIdAndUpdate(id, updates, {
+    const body = await req.json();
+    
+    // Partial updates like toggling 'isPublished' should bypass re-mapping furniture 
+    // if 'furniture' is not array sent from Editor.
+    let updates: any = {};
+    if (body.name) updates.name = body.name;
+    if (body.isPublished !== undefined) updates.isPublished = body.isPublished;
+    
+    if (body.roomConfig) {
+      updates.roomConfig = {
+        width: body.roomConfig.width,
+        length: body.roomConfig.length,
+        shape: "rectangle",
+        color: body.roomConfig.colorScheme
+      };
+    }
+
+    if (body.furniture) {
+      updates.furnitureLayout = body.furniture.map((item: FurnitureItem) => ({
+        id: item.id,
+        itemId: item.type,
+        position: { x: item.x, y: 0, z: item.y },
+        rotation: { x: 0, y: item.rotation, z: 0 },
+        scale: { x: item.scale, y: item.scale, z: item.scale },
+        color: item.color,
+      }));
+    }
+
+    const updatedDesign = await Design.findByIdAndUpdate(id, { $set: updates }, {
       new: true,
     });
 
