@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 
+export type RoomShape = 'rectangular' | 'square' | 'l-shaped';
+
 export interface RoomConfig {
   width: number; // in units (e.g., meters)
   length: number;
+  shape: RoomShape; // Room shape
   colorScheme: string; // Floor color
   wallColor: string; // Wall color
   shading: 'standard' | 'flat' | 'wireframe';
@@ -43,7 +46,7 @@ interface EditorState {
 }
 
 export const useStore = create<EditorState>((set, get) => ({
-  roomConfig: { width: 500, length: 500, colorScheme: '#e2e8f0', wallColor: '#f1f5f9', shading: 'standard' }, // Default room 500x500 cm or similar units
+  roomConfig: { width: 500, length: 500, shape: 'rectangular', colorScheme: '#e2e8f0', wallColor: '#f1f5f9', shading: 'standard' }, // Default room 500x500 cm
   furnitureLayout: [],
   activeItem: null,
   history: [],

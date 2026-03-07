@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import { useStore, FurnitureItem } from "@/store/useStore";
+import { RotateCw } from "lucide-react";
 
 export const EditorCanvas = () => {
   const {
@@ -23,6 +24,17 @@ export const EditorCanvas = () => {
     initialItemY: number;
   } | null>(null);
 
+  // Rotate state
+  const [isRotating, setIsRotating] = useState(false);
+  const [rotateInfo, setRotateInfo] = useState<{
+    id: string;
+    startX: number;
+    startY: number;
+    initialRotation: number;
+    centerX: number;
+    centerY: number;
+  } | null>(null);
+
   const handlePointerDown = (e: React.PointerEvent, item: FurnitureItem) => {
     e.stopPropagation();
     setActiveItem(item.id);
@@ -38,17 +50,60 @@ export const EditorCanvas = () => {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
 
+  const handleRotatePointerDown = (
+    e: React.PointerEvent,
+    item: FurnitureItem,
+  ) => {
+    e.stopPropagation();
+    setActiveItem(item.id);
+    setIsRotating(true);
+
+    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    if (canvasRect) {
+      const centerX = canvasRect.left + item.x;
+      const centerY = canvasRect.top + item.y;
+
+      setRotateInfo({
+        id: item.id,
+        startX: e.clientX,
+        startY: e.clientY,
+        initialRotation: item.rotation,
+        centerX,
+        centerY,
+      });
+    }
+
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
     if (isDragging && dragInfo) {
       // Calculate delta
       const deltaX = e.clientX - dragInfo.startX;
       const deltaY = e.clientY - dragInfo.startY;
 
-      // Update position (simple mapping 1px = 1 unit for 2D canvas, though scaling bisa be applied)
-      // If we want 1 pixel = 1 cm, we just add directly.
+      // Update position
       updateFurniture(dragInfo.id, {
         x: dragInfo.initialItemX + deltaX,
         y: dragInfo.initialItemY + deltaY,
+      });
+    } else if (isRotating && rotateInfo) {
+      // Calculate angle
+      const dx1 = rotateInfo.startX - rotateInfo.centerX;
+      const dy1 = rotateInfo.startY - rotateInfo.centerY;
+      const startAngle = Math.atan2(dy1, dx1);
+
+      const dx2 = e.clientX - rotateInfo.centerX;
+      const dy2 = e.clientY - rotateInfo.centerY;
+      const currentAngle = Math.atan2(dy2, dx2);
+
+      const deltaAngle = (currentAngle - startAngle) * (180 / Math.PI);
+
+      let newRotation = (rotateInfo.initialRotation + deltaAngle) % 360;
+      if (newRotation < 0) newRotation += 360;
+
+      updateFurniture(rotateInfo.id, {
+        rotation: newRotation,
       });
     }
   };
@@ -56,6 +111,8 @@ export const EditorCanvas = () => {
   const handlePointerUp = (e: React.PointerEvent) => {
     setIsDragging(false);
     setDragInfo(null);
+    setIsRotating(false);
+    setRotateInfo(null);
     (e.target as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
@@ -123,6 +180,19 @@ export const EditorCanvas = () => {
                   <div className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
                   <div className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
                   <div className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
+
+                  {/* Rotation Handle */}
+                  <div
+                    className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-white border-2 border-blue-500 rounded-full flex items-center justify-center cursor-alias shadow-md hover:scale-110 hover:bg-blue-50 transition-all z-20"
+                    onPointerDown={(e) => handleRotatePointerDown(e, item)}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                  >
+                    <RotateCw className="w-3.5 h-3.5 text-blue-500" />
+                  </div>
+                  {/* Connecting Line */}
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-[2px] h-4 bg-blue-500" />
                 </>
               )}
 

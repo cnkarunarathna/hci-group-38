@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useStore } from "@/store/useStore";
+import { toast } from "sonner";
 
 function EditorContent() {
   const { status } = useSession();
@@ -118,10 +119,10 @@ function EditorContent() {
         router.replace(`/editor?id=${savedData._id}`);
       }
 
-      alert("Design saved successfully!");
+      toast.success("Design saved successfully!");
     } catch (error) {
       console.error(error);
-      alert("Error saving design");
+      toast.error("Failed to save design. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -129,7 +130,7 @@ function EditorContent() {
 
   const handlePublishToggle = async () => {
     if (!designId) {
-      alert("Please save the design first before publishing.");
+      toast.info("Please save the design first before publishing.");
       return;
     }
     setIsPublishing(true);
@@ -141,9 +142,10 @@ function EditorContent() {
       });
       if (!res.ok) throw new Error("Failed to update publish status");
       setIsPublished(!isPublished);
+      toast.success(isPublished ? "Design unpublished." : "Design published to gallery!");
     } catch (error) {
       console.error(error);
-      alert("Error updating publish status");
+      toast.error("Failed to update publish status.");
     } finally {
       setIsPublishing(false);
     }

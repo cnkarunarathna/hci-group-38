@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Trash2, Box } from "lucide-react";
-// import { Slider } from '@/components/ui/slider'; // Will add once installed
+import { Slider } from "@/components/ui/slider";
 
 export const PropertiesPanel = () => {
   const {
@@ -91,24 +91,37 @@ export const PropertiesPanel = () => {
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <Label
-            htmlFor="rotation"
-            className="text-xs font-semibold text-slate-500"
-          >
-            Rotation
-          </Label>
-          <Input
-            id="rotation"
-            type="number"
-            value={item.rotation}
-            onChange={(e) =>
-              updateFurniture(item.id, { rotation: Number(e.target.value) })
+        <div className="space-y-1.5 col-span-2">
+          <div className="flex justify-between items-center mb-1">
+            <Label
+              htmlFor="rotation"
+              className="text-xs font-semibold text-slate-500"
+            >
+              Rotation ({Math.round(item.rotation)}°)
+            </Label>
+            <Input
+              id="rotation"
+              type="number"
+              value={Math.round(item.rotation)}
+              onChange={(e) =>
+                updateFurniture(item.id, { rotation: Number(e.target.value) })
+              }
+              className="h-7 w-16 text-xs rounded border-slate-200 shadow-inner px-2 py-1"
+            />
+          </div>
+          <Slider
+            value={[item.rotation]}
+            min={0}
+            max={360}
+            step={1}
+            onValueChange={(vals) =>
+              updateFurniture(item.id, { rotation: vals[0] })
             }
-            className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner text-sm"
+            className="py-1"
           />
         </div>
-        <div className="space-y-1.5">
+
+        <div className="space-y-1.5 col-span-2">
           <Label
             htmlFor="scale"
             className="text-xs font-semibold text-slate-500"
@@ -144,6 +157,8 @@ export const PropertiesPanel = () => {
               onChange={(e) =>
                 updateFurniture(item.id, { color: e.target.value })
               }
+              aria-label="Furniture item colour"
+              title="Pick item colour"
               className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
             />
             <span className="text-xs text-slate-600 font-medium uppercase font-mono">
@@ -167,6 +182,8 @@ export const PropertiesPanel = () => {
                 shading: e.target.value as "standard" | "flat" | "wireframe",
               })
             }
+            aria-label="Furniture item shading mode"
+            title="Pick shading mode"
             className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white/50 px-3 py-2 text-xs font-medium text-slate-700 shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           >
             <option value="standard">Standard</option>
