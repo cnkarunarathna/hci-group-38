@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
 import { useStore, FurnitureItem } from "@/store/useStore";
-import { RotateCw } from "lucide-react";
+import { RotateCw, MoveDiagonal } from "lucide-react";
 
 export const EditorCanvas = () => {
   const {
@@ -11,10 +11,18 @@ export const EditorCanvas = () => {
     activeItem,
     setActiveItem,
     updateFurniture,
+    setRoomConfig,
   } = useStore();
   const canvasRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Drag state
+  // Viewport State (Zoom & Pan)
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStart, setPanStart] = useState({ x: 0, y: 0 });
+
+  // Furniture Drag state
   const [isDragging, setIsDragging] = useState(false);
   const [dragInfo, setDragInfo] = useState<{
     id: string;
@@ -24,7 +32,7 @@ export const EditorCanvas = () => {
     initialItemY: number;
   } | null>(null);
 
-  // Rotate state
+  // Furniture Rotate state
   const [isRotating, setIsRotating] = useState(false);
   const [rotateInfo, setRotateInfo] = useState<{
     id: string;
@@ -35,8 +43,77 @@ export const EditorCanvas = () => {
     centerY: number;
   } | null>(null);
 
+  // Room Resize state
+  const [isResizingRoom, setIsResizingRoom] = useState(false);
+  const [roomResizeStart, setRoomResizeStart] = useState({ x: 0, y: 0 });
+  const [initialRoomSize, setInitialRoomSize] = useState({
+    width: 0,
+    length: 0,
+  });
+
+  // Handle Zoom (Wheel event on container)
+  const handleWheel = useCallback((e: WheelEvent) => {
+    e.preventDefault();
+
+    const zoomSensitivity = 0.005;
+    const zoomDelta = -e.deltaY * zoomSensitivity;
+
+    setZoom((prevZoom) => {
+      const newZoom = Math.min(Math.max(0.1, prevZoom + zoomDelta), 5); // Limit zoom between 0.1x and 5x
+      return newZoom;
+    });
+  }, []);
+
+  // Attach wheel listener non-passively to prevent default scrolling
+  useEffect(() => {
+    const container = containerRef.current;
+    if (container) {
+      container.addEventListener("wheel", handleWheel, { passive: false });
+    }
+    return () => {
+      if (container) {
+        container.removeEventListener("wheel", handleWheel);
+      }
+    };
+  }, [handleWheel]);
+
+  // Handle Container Pointer Events (for panning)
+  const handleContainerPointerDown = (e: React.PointerEvent) => {
+    // Only pan if clicking directly on the container or canvas background
+    if (
+      e.target === e.currentTarget ||
+      (e.target as HTMLElement).getAttribute("data-canvas-bg")
+    ) {
+      setIsPanning(true);
+      setActiveItem(null); // Deselect active item when clicking background
+      setPanStart({ x: e.clientX, y: e.clientY });
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    }
+  };
+
+  const handleContainerPointerMove = (e: React.PointerEvent) => {
+    if (isPanning) {
+      const deltaX = e.clientX - panStart.x;
+      const deltaY = e.clientY - panStart.y;
+
+      setPan((prev) => ({
+        x: prev.x + deltaX,
+        y: prev.y + deltaY,
+      }));
+      setPanStart({ x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const handleContainerPointerUp = (e: React.PointerEvent) => {
+    if (isPanning) {
+      setIsPanning(false);
+      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+    }
+  };
+
+  // Handle Furniture Pointer Events
   const handlePointerDown = (e: React.PointerEvent, item: FurnitureItem) => {
-    e.stopPropagation();
+    e.stopPropagation(); // Prevent panning
     setActiveItem(item.id);
     setIsDragging(true);
     setDragInfo({
@@ -46,7 +123,6 @@ export const EditorCanvas = () => {
       initialItemX: item.x,
       initialItemY: item.y,
     });
-    // Capture pointer events so drag works even if moving mouse too fast
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
 
@@ -54,14 +130,15 @@ export const EditorCanvas = () => {
     e: React.PointerEvent,
     item: FurnitureItem,
   ) => {
-    e.stopPropagation();
+    e.stopPropagation(); // Prevent panning
     setActiveItem(item.id);
     setIsRotating(true);
 
     const canvasRect = canvasRef.current?.getBoundingClientRect();
     if (canvasRect) {
-      const centerX = canvasRect.left + item.x;
-      const centerY = canvasRect.top + item.y;
+      // Adjusted center calculation taking zoom into account implicitly via bounding client rect
+      const centerX = canvasRect.left + item.x * zoom;
+      const centerY = canvasRect.top + item.y * zoom;
 
       setRotateInfo({
         id: item.id,
@@ -76,11 +153,20 @@ export const EditorCanvas = () => {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
 
+  // Handle Room Resize Pointer Events
+  const handleRoomResizePointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation(); // Prevent panning
+    setIsResizingRoom(true);
+    setRoomResizeStart({ x: e.clientX, y: e.clientY });
+    setInitialRoomSize({ width: roomConfig.width, length: roomConfig.length });
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
     if (isDragging && dragInfo) {
-      // Calculate delta
-      const deltaX = e.clientX - dragInfo.startX;
-      const deltaY = e.clientY - dragInfo.startY;
+      // Calculate delta and adjust for zoom
+      const deltaX = (e.clientX - dragInfo.startX) / zoom;
+      const deltaY = (e.clientY - dragInfo.startY) / zoom;
 
       // Update position
       updateFurniture(dragInfo.id, {
@@ -105,111 +191,227 @@ export const EditorCanvas = () => {
       updateFurniture(rotateInfo.id, {
         rotation: newRotation,
       });
+    } else if (isResizingRoom) {
+      // Calculate delta and adjust for zoom
+      const deltaX = (e.clientX - roomResizeStart.x) / zoom;
+      const deltaY = (e.clientY - roomResizeStart.y) / zoom;
+
+      const newWidth = Math.max(100, initialRoomSize.width + deltaX); // Min 100cm
+      const newLength = Math.max(100, initialRoomSize.length + deltaY); // Min 100cm
+
+      setRoomConfig({
+        width: newWidth,
+        length: newLength,
+      });
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
-    setIsDragging(false);
-    setDragInfo(null);
-    setIsRotating(false);
-    setRotateInfo(null);
-    (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-  };
-
-  const handleCanvasClick = (e: React.PointerEvent) => {
-    if (!isDragging && e.target === e.currentTarget) {
-      setActiveItem(null);
+    if (isDragging) {
+      setIsDragging(false);
+      setDragInfo(null);
+    }
+    if (isRotating) {
+      setIsRotating(false);
+      setRotateInfo(null);
+    }
+    if (isResizingRoom) {
+      setIsResizingRoom(false);
+    }
+    if (e.pointerId) {
+      try {
+        (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch (err) {
+        // Ignore release capture errors
+      }
     }
   };
 
   return (
     <div
-      className="relative bg-slate-100 w-full h-full overflow-hidden border border-slate-300 rounded shadow-inner flex items-center justify-center"
-      onPointerDown={handleCanvasClick}
+      ref={containerRef}
+      className={`relative w-full h-full overflow-hidden border border-slate-300 rounded shadow-inner flex items-center justify-center ${isPanning ? "cursor-grabbing" : "cursor-grab"} bg-slate-100/50 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] bg-size-[24px_24px]`}
+      onPointerDown={handleContainerPointerDown}
+      onPointerMove={(e) => {
+        handleContainerPointerMove(e);
+        handlePointerMove(e); // Also handle furniture/resize movements tracking
+      }}
+      onPointerUp={(e) => {
+        handleContainerPointerUp(e);
+        handlePointerUp(e);
+      }}
+      onPointerCancel={(e) => {
+        handleContainerPointerUp(e);
+        handlePointerUp(e);
+      }}
     >
-      {/* Container that represents the room itself, centered */}
+      {/* Zoom/Pan controls overlay */}
+      <div className="absolute bottom-4 right-4 z-20 flex gap-2 bg-white/90 backdrop-blur px-3 py-1.5 rounded-lg shadow-md border border-slate-200">
+        <button
+          className="w-6 h-6 flex items-center justify-center text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded"
+          onClick={() => setZoom((z) => Math.max(0.1, z - 0.1))}
+        >
+          -
+        </button>
+        <span className="text-xs font-mono flex items-center">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button
+          className="w-6 h-6 flex items-center justify-center text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded"
+          onClick={() => setZoom((z) => Math.min(5, z + 0.1))}
+        >
+          +
+        </button>
+        <button
+          className="px-2 text-xs font-medium text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded border-l border-slate-200 ml-1 pl-3"
+          onClick={() => {
+            setZoom(1);
+            setPan({ x: 0, y: 0 });
+          }}
+        >
+          Reset
+        </button>
+      </div>
+
+      {/* Transform Wrapper for Pan and Zoom */}
       <div
-        ref={canvasRef}
-        className="relative bg-white shadow-xl transition-all"
-        onPointerDown={handleCanvasClick}
         style={{
-          width: `${roomConfig.width}px`,
-          height: `${roomConfig.length}px`,
-          backgroundColor: roomConfig.colorScheme,
-          backgroundImage:
-            "linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)",
-          backgroundSize: "50px 50px", // Grid size 50cm
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          transition: isPanning ? "none" : "transform 0.1s ease-out",
+          transformOrigin: "center center",
         }}
+        className="relative flex items-center justify-center"
       >
-        {furnitureLayout.map((item) => {
-          const isActive = activeItem === item.id;
+        {/* Container that represents the room itself, centered */}
+        <div
+          ref={canvasRef}
+          data-canvas-bg="true"
+          className="relative bg-white shadow-xl transition-all"
+          style={{
+            width: `${roomConfig.width}px`,
+            height: `${roomConfig.length}px`,
+            backgroundColor: roomConfig.colorScheme,
+            backgroundImage:
+              "linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)",
+            backgroundSize: "50px 50px", // Grid size 50cm
+          }}
+        >
+          {furnitureLayout.map((item) => {
+            const isActive = activeItem === item.id;
 
-          return (
-            <div
-              key={item.id}
-              className="absolute cursor-grab active:cursor-grabbing flex flex-col items-center justify-center transition-transform duration-75 group"
-              style={{
-                left: `${item.x}px`,
-                top: `${item.y}px`,
-                width: `${item.width * item.scale}px`,
-                height: `${item.depth * item.scale}px`,
-                backgroundColor: item.color,
-                transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
-                opacity: 0.9,
-                border: isActive
-                  ? "3px solid #3b82f6"
-                  : "1px solid rgba(0,0,0,0.2)",
-                zIndex: isActive ? 10 : 1,
-                boxShadow: isActive
-                  ? "0 0 0 4px rgba(59, 130, 246, 0.2), 0 10px 15px -3px rgba(0, 0, 0, 0.1)"
-                  : "0 4px 6px rgba(0,0,0,0.1)",
-                borderRadius:
-                  item.type === "Table" && item.width === item.depth
-                    ? "50%"
-                    : "8px",
-              }}
-              onPointerDown={(e) => handlePointerDown(e, item)}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-            >
-              {/* Visual Handles for Active State (Affordance) */}
-              {isActive && (
-                <>
-                  <div className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
-                  <div className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
-                  <div className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
-                  <div className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full" />
+            return (
+              <div
+                key={item.id}
+                className={`absolute ${isActive && !isDragging && !isRotating ? "cursor-grab active:cursor-grabbing" : isDragging ? "cursor-grabbing" : "cursor-pointer"} flex flex-col items-center justify-center transition-transform duration-75 group`}
+                style={{
+                  left: `${item.x}px`,
+                  top: `${item.y}px`,
+                  width: `${item.width * item.scale}px`,
+                  height: `${item.depth * item.scale}px`,
+                  backgroundColor: item.color,
+                  transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                  opacity: 0.9,
+                  border: isActive
+                    ? "3px solid #3b82f6"
+                    : "1px solid rgba(0,0,0,0.2)",
+                  zIndex: isActive ? 10 : 1,
+                  boxShadow: isActive
+                    ? "0 0 0 4px rgba(59, 130, 246, 0.2), 0 10px 15px -3px rgba(0, 0, 0, 0.1)"
+                    : "0 4px 6px rgba(0,0,0,0.1)",
+                  borderRadius:
+                    item.type === "Table" && item.width === item.depth
+                      ? "50%"
+                      : "8px",
+                }}
+                onPointerDown={(e) => handlePointerDown(e, item)}
+              >
+                {/* Visual Handles for Active State (Affordance) */}
+                {isActive && (
+                  <>
+                    {/* Scale Independent Handles using inverse zoom to keep them same visual size */}
+                    <div
+                      className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full"
+                      style={{ transform: `scale(${1 / zoom})` }}
+                    />
+                    <div
+                      className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full"
+                      style={{ transform: `scale(${1 / zoom})` }}
+                    />
+                    <div
+                      className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full"
+                      style={{ transform: `scale(${1 / zoom})` }}
+                    />
+                    <div
+                      className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-blue-500 rounded-full"
+                      style={{ transform: `scale(${1 / zoom})` }}
+                    />
 
-                  {/* Rotation Handle */}
-                  <div
-                    className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-white border-2 border-blue-500 rounded-full flex items-center justify-center cursor-alias shadow-md hover:scale-110 hover:bg-blue-50 transition-all z-20"
-                    onPointerDown={(e) => handleRotatePointerDown(e, item)}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={handlePointerUp}
-                    onPointerCancel={handlePointerUp}
-                  >
-                    <RotateCw className="w-3.5 h-3.5 text-blue-500" />
-                  </div>
-                  {/* Connecting Line */}
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-[2px] h-4 bg-blue-500" />
-                </>
-              )}
+                    {/* Rotation Handle */}
+                    <div
+                      className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-white border-2 border-blue-500 rounded-full flex items-center justify-center cursor-alias shadow-md hover:bg-blue-50 z-20 pointer-events-auto"
+                      style={{
+                        transform: `translateX(-50%) scale(${1 / zoom})`,
+                        transformOrigin: "center",
+                      }}
+                      onPointerDown={(e) => handleRotatePointerDown(e, item)}
+                    >
+                      <RotateCw className="w-3.5 h-3.5 text-blue-500" />
+                    </div>
+                    {/* Connecting Line */}
+                    <div
+                      className="absolute top-0 left-1/2 -translate-x-1/2 w-[2px] h-8 bg-blue-500 origin-bottom"
+                      style={{
+                        transform: `translateX(-50%) translateY(-100%) scaleY(${1 / zoom}) scaleX(${1 / zoom})`,
+                      }}
+                    />
+                  </>
+                )}
 
-              <span className="text-white text-xs font-bold drop-shadow-md select-none pointer-events-none mix-blend-difference mb-0.5">
-                {item.type}
-              </span>
-
-              {/* Textual Feedback: Dimension Overlay when Active */}
-              {isActive && (
-                <span className="text-white text-[10px] bg-slate-800/80 px-1.5 py-0.5 rounded backdrop-blur font-medium drop-shadow select-none pointer-events-none">
-                  {Math.round(item.width * item.scale)} x{" "}
-                  {Math.round(item.depth * item.scale)}
+                <span
+                  className="text-white text-xs font-bold drop-shadow-md select-none pointer-events-none mix-blend-difference mb-0.5"
+                  style={{
+                    transform: `scale(${Math.min(1, 1 / Math.max(0.5, zoom))})`,
+                  }}
+                >
+                  {item.type}
                 </span>
-              )}
-            </div>
-          );
-        })}
+
+                {/* Textual Feedback: Dimension Overlay when Active */}
+                {isActive && (
+                  <span
+                    className="text-white text-[10px] bg-slate-800/80 px-1.5 py-0.5 rounded backdrop-blur font-medium drop-shadow select-none pointer-events-none"
+                    style={{ transform: `scale(${1 / Math.max(0.5, zoom)})` }}
+                  >
+                    {Math.round(item.width * item.scale)} x{" "}
+                    {Math.round(item.depth * item.scale)}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Room Resize Handle (Bottom Right Corner) */}
+          <div
+            className="absolute -bottom-3 -right-3 w-6 h-6 bg-white border-2 border-slate-400 rounded-full flex items-center justify-center cursor-nwse-resize shadow-md hover:scale-110 hover:border-blue-500 hover:text-blue-500 transition-colors z-20"
+            style={{ transform: `scale(${1 / zoom})` }}
+            onPointerDown={handleRoomResizePointerDown}
+            title="Drag to resize room"
+          >
+            <MoveDiagonal className="w-3.5 h-3.5 text-slate-400 inherit-text-color" />
+          </div>
+
+          {/* Room Dimensions Display */}
+          <div
+            className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-slate-500 text-xs font-mono font-medium whitespace-nowrap"
+            style={{
+              transform: `scale(${1 / zoom})`,
+              transformOrigin: "top center",
+            }}
+          >
+            W: {Math.round(roomConfig.width)}cm × L:{" "}
+            {Math.round(roomConfig.length)}cm
+          </div>
+        </div>
       </div>
     </div>
   );
