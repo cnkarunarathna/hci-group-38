@@ -91,9 +91,9 @@ export const RoomConfiguration = () => {
           <Input
             id="width"
             type="number"
-            value={roomConfig.width ? roomConfig.width / 100 : ""}
+            value={roomConfig.width ? Number((roomConfig.width / 100).toFixed(3)) : ""}
             onChange={(e) => setRoomConfig({ width: Number(e.target.value) * 100 })}
-            step="0.01"
+            step="0.001"
             min={1}
             max={20}
             aria-label="Room width in meters"
@@ -110,9 +110,9 @@ export const RoomConfiguration = () => {
           <Input
             id="length"
             type="number"
-            value={roomConfig.length ? roomConfig.length / 100 : ""}
+            value={roomConfig.length ? Number((roomConfig.length / 100).toFixed(3)) : ""}
             onChange={(e) => setRoomConfig({ length: Number(e.target.value) * 100 })}
-            step="0.01"
+            step="0.001"
             min={1}
             max={20}
             aria-label="Room length in meters"

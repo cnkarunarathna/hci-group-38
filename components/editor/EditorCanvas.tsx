@@ -12,13 +12,15 @@ export const EditorCanvas = () => {
     setActiveItem,
     updateFurniture,
     setRoomConfig,
+    canvasZoom: zoom,
+    setCanvasZoom: setZoom,
+    canvasPan: pan,
+    setCanvasPan: setPan,
   } = useStore();
   const canvasRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Viewport State (Zoom & Pan)
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  // Viewport State (Zoom & Pan) mapping to Zustand Global Store
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
 
