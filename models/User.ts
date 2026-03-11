@@ -21,6 +21,12 @@ const UserSchema = new mongoose.Schema(
       enum: ["customer", "designer", "admin"],
       default: "customer",
     },
+    savedDesigns: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Design",
+      },
+    ],
   },
   { timestamps: true },
 );
