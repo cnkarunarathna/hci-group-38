@@ -19,7 +19,6 @@ export async function GET(req: Request) {
       return NextResponse.json(publicDesigns);
     }
 
-    // Otherwise require auth
     const session = await getServerSession(authOptions);
     if (!session) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });

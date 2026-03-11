@@ -23,6 +23,9 @@ import {
   Search,
   UserCog,
   Sparkles,
+  Sofa,
+  EyeOff,
+  Eye,
 } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
@@ -58,7 +61,18 @@ type DesignRow = {
   userId?: { _id: string; name: string; email: string };
 };
 
-const TABS = ["overview", "users", "designs", "add-designer"] as const;
+type FurnitureRow = {
+  _id: string;
+  file: string;
+  label: string;
+  category: string;
+  width: number;
+  depth: number;
+  height: number;
+  isAvailable: boolean;
+};
+
+const TABS = ["overview", "users", "designs", "furniture", "add-designer"] as const;
 type Tab = (typeof TABS)[number];
 
 const ROLE_COLORS: Record<string, string> = {
@@ -79,6 +93,12 @@ export default function AdminDashboard() {
 
   const [designs, setDesigns] = useState<DesignRow[]>([]);
   const [loadingDesigns, setLoadingDesigns] = useState(true);
+
+  const [furniture, setFurniture] = useState<FurnitureRow[]>([]);
+  const [loadingFurniture, setLoadingFurniture] = useState(true);
+  const [furnitureSearch, setFurnitureSearch] = useState("");
+  const [newFurniture, setNewFurniture] = useState({ file: "", label: "", category: "", width: 100, depth: 100, height: 100 });
+  const [addingFurniture, setAddingFurniture] = useState(false);
 
   const [designerData, setDesignerData] = useState({ name: "", email: "", password: "" });
   const [creating, setCreating] = useState(false);
@@ -112,12 +132,23 @@ export default function AdminDashboard() {
     }
   }, []);
 
+  const fetchFurniture = useCallback(async () => {
+    setLoadingFurniture(true);
+    try {
+      const res = await fetch("/api/furniture");
+      if (res.ok) setFurniture(await res.json());
+    } finally {
+      setLoadingFurniture(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (status === "authenticated" && session?.user.role === "admin") {
       fetchUsers();
       fetchDesigns();
+      fetchFurniture();
     }
-  }, [status, session, fetchUsers, fetchDesigns]);
+  }, [status, session, fetchUsers, fetchDesigns, fetchFurniture]);
 
   /* ── user actions ── */
   const changeRole = async (id: string, role: string) => {
@@ -153,6 +184,43 @@ export default function AdminDashboard() {
     if (!confirm("Delete this design? This cannot be undone.")) return;
     const res = await fetch(`/api/admin/designs?id=${id}`, { method: "DELETE" });
     if (res.ok) setDesigns((prev) => prev.filter((d) => d._id !== id));
+  };
+
+  /* ── furniture actions ── */
+  const toggleFurnitureAvailability = async (id: string, current: boolean) => {
+    const res = await fetch(`/api/furniture/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isAvailable: !current }),
+    });
+    if (res.ok) {
+      setFurniture((prev) => prev.map((f) => (f._id === id ? { ...f, isAvailable: !current } : f)));
+    }
+  };
+
+  const deleteFurniture = async (id: string) => {
+    if (!confirm("Delete this furniture model? This cannot be undone.")) return;
+    const res = await fetch(`/api/furniture/${id}`, { method: "DELETE" });
+    if (res.ok) setFurniture((prev) => prev.filter((f) => f._id !== id));
+  };
+
+  const handleAddFurniture = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddingFurniture(true);
+    try {
+      const res = await fetch("/api/furniture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newFurniture),
+      });
+      if (!res.ok) throw new Error("Failed to add furniture");
+      setNewFurniture({ file: "", label: "", category: "", width: 100, depth: 100, height: 100 });
+      fetchFurniture();
+    } catch (err: unknown) {
+      console.error(err);
+    } finally {
+      setAddingFurniture(false);
+    }
   };
 
   /* ── create designer ── */
@@ -294,6 +362,7 @@ export default function AdminDashboard() {
               { id: "overview",      label: "Overview",      icon: Sparkles },
               { id: "users",         label: "Users",         icon: Users },
               { id: "designs",       label: "Designs",       icon: LayoutTemplate },
+              { id: "furniture",     label: "Furniture",     icon: Sofa },
               { id: "add-designer",  label: "Add Designer",  icon: Plus },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
@@ -589,6 +658,130 @@ export default function AdminDashboard() {
                     </Card>
                   </motion.div>
                 ))}
+              </motion.div>
+            )}
+          </motion.div>
+        )}
+
+        {/* ══ FURNITURE TAB ══ */}
+        {activeTab === "furniture" && (
+          <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-4">
+            <motion.div variants={fadeUp} className="flex items-center justify-between flex-wrap gap-3">
+              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">Furniture Configuration</h2>
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" />
+                  <Input
+                    placeholder="Search furniture…"
+                    value={furnitureSearch}
+                    onChange={(e) => setFurnitureSearch(e.target.value)}
+                    className="pl-9 w-64 h-9 text-sm"
+                  />
+                </div>
+              </div>
+            </motion.div>
+
+            <motion.div variants={fadeUp} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-3">Add New Model</h3>
+              <form onSubmit={handleAddFurniture} className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 items-end">
+                <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                  <Label htmlFor="fFile" className="text-xs">File Name (GLB)</Label>
+                  <Input id="fFile" required placeholder="chairModern" className="h-8 text-xs" value={newFurniture.file} onChange={e => setNewFurniture({...newFurniture, file: e.target.value})} />
+                </div>
+                <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                  <Label htmlFor="fLabel" className="text-xs">Label</Label>
+                  <Input id="fLabel" required placeholder="Modern Chair" className="h-8 text-xs" value={newFurniture.label} onChange={e => setNewFurniture({...newFurniture, label: e.target.value})} />
+                </div>
+                <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                  <Label htmlFor="fCategory" className="text-xs">Category</Label>
+                  <Input id="fCategory" required placeholder="Chairs" className="h-8 text-xs" value={newFurniture.category} onChange={e => setNewFurniture({...newFurniture, category: e.target.value})} />
+                </div>
+                <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                  <Label htmlFor="fWidth" className="text-xs">Width (cm)</Label>
+                  <Input id="fWidth" type="number" required className="h-8 text-xs" value={newFurniture.width} onChange={e => setNewFurniture({...newFurniture, width: parseInt(e.target.value) || 0})} />
+                </div>
+                <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                  <Label htmlFor="fDepth" className="text-xs">Depth (cm)</Label>
+                  <Input id="fDepth" type="number" required className="h-8 text-xs" value={newFurniture.depth} onChange={e => setNewFurniture({...newFurniture, depth: parseInt(e.target.value) || 0})} />
+                </div>
+                <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                  <Label htmlFor="fHeight" className="text-xs">Height (cm)</Label>
+                  <Input id="fHeight" type="number" required className="h-8 text-xs" value={newFurniture.height} onChange={e => setNewFurniture({...newFurniture, height: parseInt(e.target.value) || 0})} />
+                </div>
+                <Button type="submit" disabled={addingFurniture} className="h-8 w-full col-span-2 lg:col-span-1 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 text-xs shadow-none">
+                  {addingFurniture ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5 mr-1" />}
+                  Add
+                </Button>
+              </form>
+            </motion.div>
+
+            {loadingFurniture ? (
+              <div className="space-y-2">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-14 rounded-xl bg-zinc-100 dark:bg-zinc-800/60 animate-pulse" />
+                ))}
+              </div>
+            ) : (
+              <motion.div variants={stagger} className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">Model</th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden sm:table-cell">Category</th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden md:table-cell">Dimensions (WxDxH)</th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">Status</th>
+                      <th className="py-3 px-5" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {furniture
+                      .filter((f) => f.label.toLowerCase().includes(furnitureSearch.toLowerCase()) || f.category.toLowerCase().includes(furnitureSearch.toLowerCase()))
+                      .map((f) => (
+                      <motion.tr
+                        key={f._id}
+                        variants={cardAnim}
+                        className={`border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-orange-50/30 dark:hover:bg-orange-900/5 transition-colors ${!f.isAvailable ? 'opacity-60 saturate-50' : ''}`}
+                      >
+                        <td className="py-3 px-5">
+                          <p className="font-medium text-zinc-900 dark:text-zinc-50">{f.label}</p>
+                          <p className="text-xs text-zinc-400 font-mono mt-0.5">{f.file}.glb</p>
+                        </td>
+                        <td className="py-3 px-5 text-zinc-500 hidden sm:table-cell">
+                          <Badge variant="outline" className="font-normal text-[10px] uppercase border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 bg-white dark:bg-zinc-800">
+                            {f.category}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-5 text-zinc-400 text-xs hidden md:table-cell tracking-wider font-mono">
+                          {f.width}<span className="text-zinc-300 dark:text-zinc-600 mx-0.5">×</span>{f.depth}<span className="text-zinc-300 dark:text-zinc-600 mx-0.5">×</span>{f.height}
+                        </td>
+                        <td className="py-3 px-5">
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={f.isAvailable}
+                              onCheckedChange={() => toggleFurnitureAvailability(f._id, f.isAvailable)}
+                              className="data-[state=checked]:bg-green-500"
+                            />
+                            {f.isAvailable ? (
+                              <Eye className="w-3.5 h-3.5 text-green-500" />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-5 text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => deleteFurniture(f._id)}
+                            className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 h-7 w-7 p-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </td>
+                      </motion.tr>
+                    ))}
+                  </tbody>
+                </table>
               </motion.div>
             )}
           </motion.div>
