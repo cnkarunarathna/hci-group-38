@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import dbConnect from "@/lib/mongodb";
+import Order from "@/models/Order";
 
 export async function POST(req: Request) {
   try {
@@ -32,13 +34,32 @@ export async function POST(req: Request) {
       .toUpperCase();
 
     if (local_md5sig === md5sig) {
+      await dbConnect();
       if (status_code === "2") {
         // Payment success
         console.log(`Payment success verified for order: ${order_id}`);
-        // Here you would typically save an Order record to MongoDB mapping `order_id` to Customer
+        await Order.findOneAndUpdate(
+          { orderId: order_id },
+          { status: "success", paymentId: payment_id },
+        );
+      } else if (status_code === "0") {
+        console.log(`Payment pending for order: ${order_id}`);
+        await Order.findOneAndUpdate(
+          { orderId: order_id },
+          { status: "pending" },
+        );
+      } else if (status_code === "-1") {
+        console.log(`Payment cancelled for order: ${order_id}`);
+        await Order.findOneAndUpdate(
+          { orderId: order_id },
+          { status: "cancelled" },
+        );
       } else {
-        // Payment pending, failed, or canceled
-        console.log(`Payment status ${status_code} for order: ${order_id}`);
+        console.log(`Payment failed (status ${status_code}) for order: ${order_id}`);
+        await Order.findOneAndUpdate(
+          { orderId: order_id },
+          { status: "failed" },
+        );
       }
     } else {
       console.warn("Invalid PayHere signature detected");

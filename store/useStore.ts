@@ -35,12 +35,18 @@ interface EditorState {
   history: { furnitureLayout: FurnitureItem[] }[];
   historyIndex: number;
   
+  // Canvas Viewport State
+  canvasZoom: number;
+  canvasPan: { x: number; y: number };
+
   // Actions
   setRoomConfig: (config: Partial<RoomConfig>) => void;
   addFurniture: (item: Omit<FurnitureItem, 'id'>) => void;
   updateFurniture: (id: string, updates: Partial<FurnitureItem>) => void;
   removeFurniture: (id: string) => void;
   setActiveItem: (id: string | null) => void;
+  setCanvasZoom: (zoom: number | ((prev: number) => number)) => void;
+  setCanvasPan: (pan: { x: number; y: number } | ((prev: { x: number; y: number }) => { x: number; y: number })) => void;
   undo: () => void;
   redo: () => void;
 }
@@ -51,6 +57,16 @@ export const useStore = create<EditorState>((set, get) => ({
   activeItem: null,
   history: [],
   historyIndex: -1,
+  canvasZoom: 1,
+  canvasPan: { x: 0, y: 0 },
+
+  setCanvasZoom: (zoom) => set((state) => ({
+    canvasZoom: typeof zoom === 'function' ? zoom(state.canvasZoom) : zoom
+  })),
+
+  setCanvasPan: (pan) => set((state) => ({
+    canvasPan: typeof pan === 'function' ? pan(state.canvasPan) : pan
+  })),
 
   setRoomConfig: (config) => set((state) => ({ 
     roomConfig: { ...state.roomConfig, ...config } 

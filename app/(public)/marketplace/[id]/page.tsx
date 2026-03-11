@@ -85,9 +85,23 @@ export default function GalleryDesignPage({
 
     setIsProcessing(true);
     const orderId = `ORD-${Date.now()}`;
-    const amount = calculateTotal().toFixed(2);
+    const advanceAmount = (calculateTotal() * 0.1);
+    const amount = advanceAmount.toFixed(2);
 
     try {
+      // Create order record before redirecting to payment
+      await fetch("/api/users/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          designId: id,
+          orderId,
+          amount: advanceAmount,
+          currency: "LKR",
+          designName: design.name,
+        }),
+      });
+
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
