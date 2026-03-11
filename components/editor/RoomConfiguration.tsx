@@ -24,21 +24,6 @@ const ROOM_SHAPES: { value: RoomShape; label: string; icon: React.ReactNode }[] 
       </svg>
     ),
   },
-  {
-    value: "l-shaped",
-    label: "L-Shape",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5">
-        <path
-          d="M4 4 h8 v8 h8 v8 H4 Z"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </svg>
-    ),
-  },
 ];
 
 export const RoomConfiguration = () => {
@@ -80,46 +65,71 @@ export const RoomConfiguration = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      {roomConfig.shape === "square" ? (
         <div className="space-y-1.5">
           <Label
-            htmlFor="width"
+            htmlFor="size"
             className="text-xs font-semibold text-slate-500"
           >
-            Width (m)
+            Size (m)
           </Label>
           <Input
-            id="width"
+            id="size"
             type="number"
             value={roomConfig.width ? Number((roomConfig.width / 100).toFixed(3)) : ""}
-            onChange={(e) => setRoomConfig({ width: Number(e.target.value) * 100 })}
+            onChange={(e) => {
+              const val = Number(e.target.value) * 100;
+              setRoomConfig({ width: val, length: val });
+            }}
             step="0.001"
             min={1}
             max={20}
-            aria-label="Room width in meters"
-            className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner"
+            aria-label="Room size in meters"
+            className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner w-full"
           />
         </div>
-        <div className="space-y-1.5">
-          <Label
-            htmlFor="length"
-            className="text-xs font-semibold text-slate-500"
-          >
-            Length (m)
-          </Label>
-          <Input
-            id="length"
-            type="number"
-            value={roomConfig.length ? Number((roomConfig.length / 100).toFixed(3)) : ""}
-            onChange={(e) => setRoomConfig({ length: Number(e.target.value) * 100 })}
-            step="0.001"
-            min={1}
-            max={20}
-            aria-label="Room length in meters"
-            className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner"
-          />
+      ) : (
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="width"
+              className="text-xs font-semibold text-slate-500"
+            >
+              Width (m)
+            </Label>
+            <Input
+              id="width"
+              type="number"
+              value={roomConfig.width ? Number((roomConfig.width / 100).toFixed(3)) : ""}
+              onChange={(e) => setRoomConfig({ width: Number(e.target.value) * 100 })}
+              step="0.001"
+              min={1}
+              max={20}
+              aria-label="Room width in meters"
+              className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="length"
+              className="text-xs font-semibold text-slate-500"
+            >
+              Length (m)
+            </Label>
+            <Input
+              id="length"
+              type="number"
+              value={roomConfig.length ? Number((roomConfig.length / 100).toFixed(3)) : ""}
+              onChange={(e) => setRoomConfig({ length: Number(e.target.value) * 100 })}
+              step="0.001"
+              min={1}
+              max={20}
+              aria-label="Room length in meters"
+              className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner"
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1.5">
