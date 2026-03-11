@@ -408,8 +408,8 @@ export const EditorCanvas = () => {
               transformOrigin: "top center",
             }}
           >
-            W: {Math.round(roomConfig.width)}cm × L:{" "}
-            {Math.round(roomConfig.length)}cm
+            W: {(roomConfig.width / 100).toFixed(2)}m × L:{" "}
+            {(roomConfig.length / 100).toFixed(2)}m
           </div>
         </div>
       </div>

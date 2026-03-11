@@ -86,16 +86,17 @@ export const RoomConfiguration = () => {
             htmlFor="width"
             className="text-xs font-semibold text-slate-500"
           >
-            Width (cm)
+            Width (m)
           </Label>
           <Input
             id="width"
             type="number"
-            value={roomConfig.width || ""}
-            onChange={(e) => setRoomConfig({ width: Number(e.target.value) })}
-            min={100}
-            max={2000}
-            aria-label="Room width in centimetres"
+            value={roomConfig.width ? roomConfig.width / 100 : ""}
+            onChange={(e) => setRoomConfig({ width: Number(e.target.value) * 100 })}
+            step="0.01"
+            min={1}
+            max={20}
+            aria-label="Room width in meters"
             className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner"
           />
         </div>
@@ -104,16 +105,17 @@ export const RoomConfiguration = () => {
             htmlFor="length"
             className="text-xs font-semibold text-slate-500"
           >
-            Length (cm)
+            Length (m)
           </Label>
           <Input
             id="length"
             type="number"
-            value={roomConfig.length || ""}
-            onChange={(e) => setRoomConfig({ length: Number(e.target.value) })}
-            min={100}
-            max={2000}
-            aria-label="Room length in centimetres"
+            value={roomConfig.length ? roomConfig.length / 100 : ""}
+            onChange={(e) => setRoomConfig({ length: Number(e.target.value) * 100 })}
+            step="0.01"
+            min={1}
+            max={20}
+            aria-label="Room length in meters"
             className="h-9 rounded-lg bg-white/50 border-slate-200 shadow-inner"
           />
         </div>
