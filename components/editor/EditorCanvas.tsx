@@ -296,6 +296,10 @@ export const EditorCanvas = () => {
             backgroundImage:
               "linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)",
             backgroundSize: "50px 50px", // Grid size 50cm
+            clipPath:
+              roomConfig.shape === "l-shaped"
+                ? "polygon(0% 0%, 50% 0%, 50% 50%, 100% 50%, 100% 100%, 0% 100%)"
+                : "none",
           }}
         >
           {furnitureLayout.map((item) => {
