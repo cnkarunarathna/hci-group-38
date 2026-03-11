@@ -12,13 +12,15 @@ export const EditorCanvas = () => {
     setActiveItem,
     updateFurniture,
     setRoomConfig,
+    canvasZoom: zoom,
+    setCanvasZoom: setZoom,
+    canvasPan: pan,
+    setCanvasPan: setPan,
   } = useStore();
   const canvasRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Viewport State (Zoom & Pan)
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  // Viewport State (Zoom & Pan) mapping to Zustand Global Store
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
 
@@ -408,8 +410,8 @@ export const EditorCanvas = () => {
               transformOrigin: "top center",
             }}
           >
-            W: {Math.round(roomConfig.width)}cm × L:{" "}
-            {Math.round(roomConfig.length)}cm
+            W: {(roomConfig.width / 100).toFixed(2)}m × L:{" "}
+            {(roomConfig.length / 100).toFixed(2)}m
           </div>
         </div>
       </div>
