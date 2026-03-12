@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { useMemo, useRef, useEffect } from "react";
 import { useStore, DoorOpening, RoomNode, ShadingType } from "@/store/useStore";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -143,10 +143,20 @@ function wallOwner(roomAId: string, roomBId: string) {
 function AutoFadeWall({ segment }: { segment: WallSegment }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.Material | null>(null);
+  const targetOpacityRef = useRef<number>(1);
   const wallSize: [number, number, number] =
     segment.orientation === "horizontal"
       ? [segment.length, WALL_HEIGHT, WALL_THICKNESS]
       : [WALL_THICKNESS, WALL_HEIGHT, segment.length];
+
+  const material = useMemo(
+    () => createWallMaterial(segment.color, segment.shading),
+    [segment.color, segment.shading],
+  );
+
+  useEffect(() => {
+    materialRef.current = material;
+  }, [material]);
 
   useFrame((state, delta) => {
     if (!meshRef.current || !materialRef.current) {
@@ -182,6 +192,7 @@ function AutoFadeWall({ segment }: { segment: WallSegment }) {
       ? WALL_FADE_MIN_OPACITY
       : SHARED_WALL_FADE_MIN_OPACITY;
     const targetOpacity = THREE.MathUtils.lerp(1, minOpacity, fadeStrength);
+    targetOpacityRef.current = targetOpacity;
     const material = materialRef.current as THREE.MeshBasicMaterial;
 
     material.opacity = THREE.MathUtils.damp(
@@ -200,11 +211,7 @@ function AutoFadeWall({ segment }: { segment: WallSegment }) {
       receiveShadow={false}
     >
       <boxGeometry args={wallSize} />
-      <primitive
-        object={createWallMaterial(segment.color, segment.shading)}
-        attach="material"
-        ref={materialRef}
-      />
+      <primitive object={material} attach="material" ref={materialRef} />
     </mesh>
   );
 }
