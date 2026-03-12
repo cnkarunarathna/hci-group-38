@@ -1,12 +1,27 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import { useStore, DoorOpening, RoomNode, ShadingType } from "@/store/useStore";
 import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
 
 const WALL_HEIGHT = 250;
 const WALL_THICKNESS = 10;
 const MIN_SEGMENT_LENGTH = 20;
+const WALL_FADE_MIN_OPACITY = 0.12;
+const SHARED_WALL_FADE_MIN_OPACITY = 0.22;
+
+type WallSegment = {
+  id: string;
+  orientation: "horizontal" | "vertical";
+  centerX: number;
+  centerZ: number;
+  length: number;
+  color: string;
+  shading: ShadingType;
+  normal: [number, number, number];
+  exterior: boolean;
+};
 
 type AxisInterval = { start: number; end: number };
 
@@ -90,13 +105,21 @@ function getSharedDoor(
 
 function createWallMaterial(color: string, shading: ShadingType) {
   if (shading === "flat") {
-    return new THREE.MeshBasicMaterial({ color });
+    return new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+    });
   }
   return new THREE.MeshStandardMaterial({
     color,
     roughness: 1,
     metalness: 0,
     wireframe: shading === "wireframe",
+    transparent: true,
+    opacity: 1,
+    depthWrite: false,
   });
 }
 
@@ -117,6 +140,75 @@ function wallOwner(roomAId: string, roomBId: string) {
   return roomAId < roomBId;
 }
 
+function AutoFadeWall({ segment }: { segment: WallSegment }) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const materialRef = useRef<THREE.Material | null>(null);
+  const wallSize: [number, number, number] =
+    segment.orientation === "horizontal"
+      ? [segment.length, WALL_HEIGHT, WALL_THICKNESS]
+      : [WALL_THICKNESS, WALL_HEIGHT, segment.length];
+
+  useFrame((state, delta) => {
+    if (!meshRef.current || !materialRef.current) {
+      return;
+    }
+
+    if (segment.shading === "wireframe") {
+      if ((materialRef.current as THREE.MeshBasicMaterial).opacity !== 1) {
+        (materialRef.current as THREE.MeshBasicMaterial).opacity = 1;
+      }
+      return;
+    }
+
+    const wallWorldPosition = meshRef.current.getWorldPosition(
+      new THREE.Vector3(),
+    );
+    const toCamera = state.camera.position.clone().sub(wallWorldPosition);
+    toCamera.y = 0;
+
+    if (toCamera.lengthSq() === 0) {
+      return;
+    }
+
+    toCamera.normalize();
+    const outwardNormal = new THREE.Vector3(...segment.normal);
+    const facingCamera = outwardNormal.dot(toCamera);
+    const fadeStrength = THREE.MathUtils.clamp(
+      (facingCamera - 0.15) / 0.85,
+      0,
+      1,
+    );
+    const minOpacity = segment.exterior
+      ? WALL_FADE_MIN_OPACITY
+      : SHARED_WALL_FADE_MIN_OPACITY;
+    const targetOpacity = THREE.MathUtils.lerp(1, minOpacity, fadeStrength);
+    const material = materialRef.current as THREE.MeshBasicMaterial;
+
+    material.opacity = THREE.MathUtils.damp(
+      material.opacity,
+      targetOpacity,
+      8,
+      delta,
+    );
+  });
+
+  return (
+    <mesh
+      ref={meshRef}
+      position={[segment.centerX, WALL_HEIGHT / 2, segment.centerZ]}
+      castShadow={false}
+      receiveShadow={false}
+    >
+      <boxGeometry args={wallSize} />
+      <primitive
+        object={createWallMaterial(segment.color, segment.shading)}
+        attach="material"
+        ref={materialRef}
+      />
+    </mesh>
+  );
+}
+
 export const Room3D = () => {
   const { rooms, doorOpenings } = useStore();
 
@@ -129,15 +221,7 @@ export const Room3D = () => {
   }, [rooms]);
 
   const wallSegments = useMemo(() => {
-    const segments: Array<{
-      id: string;
-      orientation: "horizontal" | "vertical";
-      centerX: number;
-      centerZ: number;
-      length: number;
-      color: string;
-      shading: ShadingType;
-    }> = [];
+    const segments: WallSegment[] = [];
 
     for (const room of rooms) {
       const horizontalWalls = [
@@ -212,6 +296,8 @@ export const Room3D = () => {
               length: segment.end - segment.start,
               color: room.wallColor,
               shading: room.shading,
+              normal: wall.key === "top" ? [0, 0, -1] : [0, 0, 1],
+              exterior: false,
             });
           }
         }
@@ -229,6 +315,8 @@ export const Room3D = () => {
             length: segment.end - segment.start,
             color: room.wallColor,
             shading: room.shading,
+            normal: wall.key === "top" ? [0, 0, -1] : [0, 0, 1],
+            exterior: true,
           });
         }
       }
@@ -280,6 +368,8 @@ export const Room3D = () => {
               length: segment.end - segment.start,
               color: room.wallColor,
               shading: room.shading,
+              normal: wall.key === "left" ? [-1, 0, 0] : [1, 0, 0],
+              exterior: false,
             });
           }
         }
@@ -297,6 +387,8 @@ export const Room3D = () => {
             length: segment.end - segment.start,
             color: room.wallColor,
             shading: room.shading,
+            normal: wall.key === "left" ? [-1, 0, 0] : [1, 0, 0],
+            exterior: true,
           });
         }
       }
@@ -327,27 +419,9 @@ export const Room3D = () => {
         );
       })}
 
-      {wallSegments.map((segment) => {
-        const wallMaterial = createWallMaterial(segment.color, segment.shading);
-
-        return (
-          <mesh
-            key={segment.id}
-            position={[segment.centerX, WALL_HEIGHT / 2, segment.centerZ]}
-            castShadow={false}
-            receiveShadow={false}
-          >
-            <boxGeometry
-              args={
-                segment.orientation === "horizontal"
-                  ? [segment.length, WALL_HEIGHT, WALL_THICKNESS]
-                  : [WALL_THICKNESS, WALL_HEIGHT, segment.length]
-              }
-            />
-            <primitive object={wallMaterial} attach="material" />
-          </mesh>
-        );
-      })}
+      {wallSegments.map((segment) => (
+        <AutoFadeWall key={segment.id} segment={segment} />
+      ))}
 
       {doorOpenings.map((door) => {
         const roomA = roomMap.get(door.roomAId);

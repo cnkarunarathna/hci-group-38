@@ -41,6 +41,9 @@ export const Visualizer = () => {
         <span className="bg-white/10 text-white/70 text-[10px] px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-md flex items-center gap-1.5">
           <ZoomIn className="w-3 h-3" /> Scroll to zoom
         </span>
+        <span className="bg-emerald-400/10 text-emerald-100 text-[10px] px-2.5 py-1 rounded-full border border-emerald-300/20 backdrop-blur-md">
+          Near walls fade automatically
+        </span>
       </div>
 
       <Canvas
