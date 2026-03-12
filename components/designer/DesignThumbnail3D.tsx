@@ -181,13 +181,16 @@ export const DesignThumbnail3D = ({ design }: { design: any }) => {
   let effectiveRooms = [];
   let maxSize = 500;
 
+  let centerX = 0;
+  let centerY = 0;
+
   if (isMultiRoom) {
-    // Multi-room mode
     effectiveRooms = design.rooms;
     const bounds = getFloorPlanBounds(effectiveRooms);
     maxSize = Math.max(bounds.width, bounds.height);
+    centerX = (bounds.minX + bounds.maxX) / 2;
+    centerY = (bounds.minY + bounds.maxY) / 2;
   } else if (design.roomConfig) {
-    // Legacy single-room mode
     const {
       width = 500,
       length = 500,
@@ -210,6 +213,8 @@ export const DesignThumbnail3D = ({ design }: { design: any }) => {
       },
     ];
     maxSize = Math.max(width, length);
+    centerX = width / 2;
+    centerY = length / 2;
   } else {
     return <div className="w-full h-full bg-zinc-200 dark:bg-zinc-800" />;
   }
@@ -235,25 +240,28 @@ export const DesignThumbnail3D = ({ design }: { design: any }) => {
         />
 
         <Suspense fallback={null}>
-          {/* Render rooms */}
-          {effectiveRooms.map((room: any) => (
-            <group
-              key={room.id}
-              position={[-room.width / 2, 0, -room.length / 2]}
-            >
-              <StaticRoom3D
-                width={room.width}
-                length={room.length}
-                floorColor={room.colorScheme}
-                wallColor={room.wallColor}
-                shading={room.shading}
+          {/* Centre the whole scene, matching ReadOnlyVisualizer behaviour */}
+          <group position={[-centerX, 0, -centerY]}>
+            {/* Render rooms at their world-space positions */}
+            {effectiveRooms.map((room: any) => (
+              <group key={room.id} position={[room.x, 0, room.y]}>
+                <StaticRoom3D
+                  width={room.width}
+                  length={room.length}
+                  floorColor={room.colorScheme}
+                  wallColor={room.wallColor}
+                  shading={room.shading}
+                />
+              </group>
+            ))}
+            {/* Furniture positions are in the same world-space */}
+            {design.furnitureLayout?.map((item: any) => (
+              <StaticFurniture3DItem
+                key={item.id || Math.random()}
+                item={item}
               />
-            </group>
-          ))}
-          {/* Render furniture */}
-          {design.furnitureLayout?.map((item: any) => (
-            <StaticFurniture3DItem key={item.id || Math.random()} item={item} />
-          ))}
+            ))}
+          </group>
           <Environment preset="city" />
         </Suspense>
       </Canvas>
