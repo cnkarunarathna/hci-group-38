@@ -109,10 +109,12 @@ export default function PublicMarketplace() {
                       </div>
                     </div>
                     {/* 3D Interactive Preview instead of an image */}
-                    {design?.roomConfig && design?.furnitureLayout ? (
+                    {design?.furnitureLayout ? (
                       <div className="w-full h-full pointer-events-none">
                         <ReadOnlyVisualizer
                           roomConfig={design.roomConfig}
+                          rooms={design.rooms}
+                          doorOpenings={design.doorOpenings}
                           furnitureLayout={design.furnitureLayout}
                           mini={true}
                         />

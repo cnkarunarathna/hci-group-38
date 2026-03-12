@@ -28,7 +28,12 @@ import {
 import { useEffect, useState, useRef, useCallback } from "react";
 import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 import { motion, AnimatePresence } from "framer-motion";
-import { RoomConfig, FurnitureItem } from "@/store/useStore";
+import {
+  RoomConfig,
+  FurnitureItem,
+  RoomNode,
+  DoorOpening,
+} from "@/store/useStore";
 
 import { LucideIcon } from "lucide-react";
 
@@ -36,7 +41,9 @@ interface Design {
   _id: string;
   name: string;
   updatedAt: string;
-  roomConfig: RoomConfig;
+  roomConfig?: RoomConfig;
+  rooms?: RoomNode[];
+  doorOpenings?: DoorOpening[];
   furnitureLayout: FurnitureItem[];
   isPublished: boolean;
   userId?: { _id: string; name: string };
@@ -65,22 +72,56 @@ const TAB_META: Record<Tab, { label: string; icon: LucideIcon }> = {
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.25, 0.46, 0.45, 0.94] as const } },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, ease: [0.25, 0.46, 0.45, 0.94] as const },
+  },
 };
 const stagger = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
+  },
 };
 const cardAnim = {
   hidden: { opacity: 0, y: 18 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: "easeOut" as const } },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.45, ease: "easeOut" as const },
+  },
 };
 
-const STATUS_STYLES: Record<string, { icon: LucideIcon; color: string; label: string }> = {
-  success:   { icon: CheckCircle2, color: "text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-400 border-green-200/50", label: "Paid" },
-  pending:   { icon: Clock, color: "text-amber-600 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200/50", label: "Pending" },
-  failed:    { icon: XCircle, color: "text-red-600 bg-red-100 dark:bg-red-900/30 dark:text-red-400 border-red-200/50", label: "Failed" },
-  cancelled: { icon: AlertCircle, color: "text-zinc-500 bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200/50", label: "Cancelled" },
+const STATUS_STYLES: Record<
+  string,
+  { icon: LucideIcon; color: string; label: string }
+> = {
+  success: {
+    icon: CheckCircle2,
+    color:
+      "text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-400 border-green-200/50",
+    label: "Paid",
+  },
+  pending: {
+    icon: Clock,
+    color:
+      "text-amber-600 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200/50",
+    label: "Pending",
+  },
+  failed: {
+    icon: XCircle,
+    color:
+      "text-red-600 bg-red-100 dark:bg-red-900/30 dark:text-red-400 border-red-200/50",
+    label: "Failed",
+  },
+  cancelled: {
+    icon: AlertCircle,
+    color:
+      "text-zinc-500 bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200/50",
+    label: "Cancelled",
+  },
 };
 
 export default function CustomerDashboard() {
@@ -167,7 +208,9 @@ export default function CustomerDashboard() {
     const isSaved = savedIds.has(designId);
     try {
       if (isSaved) {
-        await fetch(`/api/users/collections?designId=${designId}`, { method: "DELETE" });
+        await fetch(`/api/users/collections?designId=${designId}`, {
+          method: "DELETE",
+        });
         setSavedIds((prev) => {
           const next = new Set(prev);
           next.delete(designId);
@@ -290,7 +333,8 @@ export default function CustomerDashboard() {
               variants={fadeUp}
               className="text-zinc-500 dark:text-zinc-400 text-base max-w-md"
             >
-              Browse designer layouts, save your favorites, and manage your advance payments.
+              Browse designer layouts, save your favorites, and manage your
+              advance payments.
             </motion.p>
           </motion.div>
         </div>
@@ -322,27 +366,66 @@ export default function CustomerDashboard() {
       </div>
 
       {/* ======================== MAIN CONTENT ======================== */}
-      <main id="main-content" className="flex-1 container mx-auto px-4 sm:px-8 py-10">
-
+      <main
+        id="main-content"
+        className="flex-1 container mx-auto px-4 sm:px-8 py-10"
+      >
         {/* ──── OVERVIEW TAB ──── */}
         {activeTab === "overview" && (
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-8">
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="space-y-8"
+          >
             {/* Stats Cards */}
-            <motion.div variants={fadeUp} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <motion.div
+              variants={fadeUp}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            >
               {[
-                { label: "Available Designs", value: stats.availableDesigns, icon: Layers, color: "from-orange-500 to-amber-400" },
-                { label: "Saved to Collection", value: stats.savedDesigns, icon: Heart, color: "from-pink-500 to-rose-400" },
-                { label: "Total Orders", value: stats.totalOrders, icon: ShoppingBag, color: "from-blue-500 to-cyan-400" },
-                { label: "Successful Payments", value: stats.successfulPayments, icon: CheckCircle2, color: "from-green-500 to-emerald-400" },
+                {
+                  label: "Available Designs",
+                  value: stats.availableDesigns,
+                  icon: Layers,
+                  color: "from-orange-500 to-amber-400",
+                },
+                {
+                  label: "Saved to Collection",
+                  value: stats.savedDesigns,
+                  icon: Heart,
+                  color: "from-pink-500 to-rose-400",
+                },
+                {
+                  label: "Total Orders",
+                  value: stats.totalOrders,
+                  icon: ShoppingBag,
+                  color: "from-blue-500 to-cyan-400",
+                },
+                {
+                  label: "Successful Payments",
+                  value: stats.successfulPayments,
+                  icon: CheckCircle2,
+                  color: "from-green-500 to-emerald-400",
+                },
               ].map((stat) => (
-                <Card key={stat.label} className="border-0 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-md transition-shadow">
+                <Card
+                  key={stat.label}
+                  className="border-0 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-md transition-shadow"
+                >
                   <CardContent className="p-5 flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center flex-shrink-0`}>
+                    <div
+                      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center flex-shrink-0`}
+                    >
                       <stat.icon className="w-6 h-6 text-white" />
                     </div>
                     <div>
-                      <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{stat.value}</p>
-                      <p className="text-xs text-zinc-500 font-medium">{stat.label}</p>
+                      <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                        {stat.value}
+                      </p>
+                      <p className="text-xs text-zinc-500 font-medium">
+                        {stat.label}
+                      </p>
                     </div>
                   </CardContent>
                 </Card>
@@ -351,7 +434,9 @@ export default function CustomerDashboard() {
 
             {/* Quick Actions */}
             <motion.div variants={fadeUp}>
-              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-4">Quick Actions</h2>
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-4">
+                Quick Actions
+              </h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <button
                   onClick={() => setActiveTab("browse")}
@@ -361,8 +446,12 @@ export default function CustomerDashboard() {
                     <Store className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">Browse Designs</p>
-                    <p className="text-xs text-zinc-500">Explore published room layouts</p>
+                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
+                      Browse Designs
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      Explore published room layouts
+                    </p>
                   </div>
                   <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-orange-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
                 </button>
@@ -374,8 +463,12 @@ export default function CustomerDashboard() {
                     <Heart className="w-5 h-5 text-pink-600 dark:text-pink-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">My Collections</p>
-                    <p className="text-xs text-zinc-500">View your saved favorites</p>
+                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
+                      My Collections
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      View your saved favorites
+                    </p>
                   </div>
                   <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-pink-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
                 </button>
@@ -387,8 +480,12 @@ export default function CustomerDashboard() {
                     <CreditCard className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">Payment History</p>
-                    <p className="text-xs text-zinc-500">View advance payment records</p>
+                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
+                      Payment History
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      View advance payment records
+                    </p>
                   </div>
                   <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-blue-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
                 </button>
@@ -399,8 +496,13 @@ export default function CustomerDashboard() {
             {collections.length > 0 && (
               <motion.div variants={fadeUp}>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">Recently Saved</h2>
-                  <button onClick={() => setActiveTab("collections")} className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline">
+                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                    Recently Saved
+                  </h2>
+                  <button
+                    onClick={() => setActiveTab("collections")}
+                    className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline"
+                  >
                     View all
                   </button>
                 </div>
@@ -423,8 +525,13 @@ export default function CustomerDashboard() {
             {orders.length > 0 && (
               <motion.div variants={fadeUp}>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">Recent Payments</h2>
-                  <button onClick={() => setActiveTab("orders")} className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline">
+                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                    Recent Payments
+                  </h2>
+                  <button
+                    onClick={() => setActiveTab("orders")}
+                    className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline"
+                  >
                     View all
                   </button>
                 </div>
@@ -456,9 +563,21 @@ export default function CustomerDashboard() {
             ) : filtered.length === 0 ? (
               <EmptyState
                 icon={Store}
-                title={search ? "No designs match your search" : "No designs published yet"}
-                description={search ? "Try a different search term." : "Check back soon — designers are creating beautiful layouts."}
-                action={search ? { label: "Clear search", onClick: () => setSearch("") } : undefined}
+                title={
+                  search
+                    ? "No designs match your search"
+                    : "No designs published yet"
+                }
+                description={
+                  search
+                    ? "Try a different search term."
+                    : "Check back soon — designers are creating beautiful layouts."
+                }
+                action={
+                  search
+                    ? { label: "Clear search", onClick: () => setSearch("") }
+                    : undefined
+                }
               />
             ) : (
               <motion.div
@@ -493,7 +612,10 @@ export default function CustomerDashboard() {
                 icon={Heart}
                 title="No saved designs yet"
                 description="Browse published designs and save your favorites to your collection."
-                action={{ label: "Browse Designs", onClick: () => setActiveTab("browse") }}
+                action={{
+                  label: "Browse Designs",
+                  onClick: () => setActiveTab("browse"),
+                }}
               />
             ) : (
               <motion.div
@@ -524,7 +646,10 @@ export default function CustomerDashboard() {
             {loadingOrders ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-16 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-pulse" />
+                  <div
+                    key={i}
+                    className="h-16 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-pulse"
+                  />
                 ))}
               </div>
             ) : orders.length === 0 ? (
@@ -532,10 +657,16 @@ export default function CustomerDashboard() {
                 icon={CreditCard}
                 title="No payment history yet"
                 description="When you make an advance payment for a design, it will appear here."
-                action={{ label: "Browse Marketplace", onClick: () => router.push("/marketplace") }}
+                action={{
+                  label: "Browse Marketplace",
+                  onClick: () => router.push("/marketplace"),
+                }}
               />
             ) : (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
                 <OrderTable orders={orders} />
               </motion.div>
             )}
@@ -568,8 +699,11 @@ export default function CustomerDashboard() {
                   </h2>
                   <p className="text-zinc-400 text-xs">
                     {previewDesign.furnitureLayout?.length || 0} furniture item
-                    {(previewDesign.furnitureLayout?.length || 0) !== 1 ? "s" : ""}{" "}
-                    · {previewDesign.roomConfig?.width}×{previewDesign.roomConfig?.length} cm
+                    {(previewDesign.furnitureLayout?.length || 0) !== 1
+                      ? "s"
+                      : ""}{" "}
+                    · {previewDesign.roomConfig?.width}×
+                    {previewDesign.roomConfig?.length} cm
                   </p>
                 </div>
                 <button
@@ -581,9 +715,11 @@ export default function CustomerDashboard() {
                 </button>
               </div>
               <div className="aspect-video w-full">
-                {previewDesign.roomConfig && (
+                {previewDesign && previewDesign.furnitureLayout && (
                   <ReadOnlyVisualizer
                     roomConfig={previewDesign.roomConfig}
+                    rooms={previewDesign.rooms}
+                    doorOpenings={previewDesign.doorOpenings}
                     furnitureLayout={previewDesign.furnitureLayout || []}
                   />
                 )}
@@ -627,9 +763,11 @@ function DesignCard({
             className="aspect-video relative overflow-hidden bg-zinc-900"
             onClick={() => onPreview(design)}
           >
-            {design.roomConfig && (
+            {design && design.furnitureLayout && (
               <ReadOnlyVisualizer
                 roomConfig={design.roomConfig}
+                rooms={design.rooms}
+                doorOpenings={design.doorOpenings}
                 furnitureLayout={design.furnitureLayout || []}
                 mini
               />
@@ -647,7 +785,9 @@ function DesignCard({
               e.stopPropagation();
               onToggleSave(design._id);
             }}
-            aria-label={isSaved ? "Remove from collection" : "Save to collection"}
+            aria-label={
+              isSaved ? "Remove from collection" : "Save to collection"
+            }
             className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 border border-zinc-200/50 dark:border-zinc-700/50 backdrop-blur-sm hover:scale-110 transition-transform"
           >
             {isSaved ? (
@@ -702,28 +842,51 @@ function OrderTable({ orders }: { orders: Order[] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50">
-              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Order ID</th>
-              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Design</th>
-              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Amount</th>
-              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Status</th>
-              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Date</th>
+              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Order ID
+              </th>
+              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Design
+              </th>
+              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Amount
+              </th>
+              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Status
+              </th>
+              <th className="text-left px-5 py-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Date
+              </th>
             </tr>
           </thead>
           <tbody>
             {orders.map((order) => {
-              const statusMeta = STATUS_STYLES[order.status] || STATUS_STYLES.pending;
+              const statusMeta =
+                STATUS_STYLES[order.status] || STATUS_STYLES.pending;
               const StatusIcon = statusMeta.icon;
               return (
-                <tr key={order._id} className="border-b border-zinc-100 dark:border-zinc-800 last:border-0 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
-                  <td className="px-5 py-4 font-mono text-xs text-zinc-600 dark:text-zinc-400">{order.orderId}</td>
+                <tr
+                  key={order._id}
+                  className="border-b border-zinc-100 dark:border-zinc-800 last:border-0 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+                >
+                  <td className="px-5 py-4 font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                    {order.orderId}
+                  </td>
                   <td className="px-5 py-4 font-medium text-zinc-900 dark:text-zinc-100">
-                    {order.designName || order.designId?.name || "Unknown Design"}
+                    {order.designName ||
+                      order.designId?.name ||
+                      "Unknown Design"}
                   </td>
                   <td className="px-5 py-4 font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                    {order.currency} {order.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    {order.currency}{" "}
+                    {order.amount.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                    })}
                   </td>
                   <td className="px-5 py-4">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.color}`}>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.color}`}
+                    >
                       <StatusIcon className="w-3 h-3" />
                       {statusMeta.label}
                     </span>

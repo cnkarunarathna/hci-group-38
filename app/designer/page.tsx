@@ -4,7 +4,13 @@ import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import {
   Palette,
   LogOut,
@@ -17,25 +23,37 @@ import {
   Layers,
   ArrowRight,
   LayoutTemplate,
+  Cuboid,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { DesignThumbnail3D } from "@/components/designer/DesignThumbnail3D";
+import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 import { motion } from "framer-motion";
 
 const fadeUpVariants = {
   hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] as const } },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.6, ease: [0.25, 0.46, 0.45, 0.94] as const },
+  },
 };
 
 const staggerContainer = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.1, delayChildren: 0.1 } },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.1, delayChildren: 0.1 },
+  },
 };
 
 const cardVariants = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" as const } },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.5, ease: "easeOut" as const },
+  },
 };
 
 export default function DesignerDashboard() {
@@ -80,7 +98,9 @@ export default function DesignerDashboard() {
       });
       if (res.ok) {
         setDesigns((prev) =>
-          prev.map((d) => d._id === id ? { ...d, isPublished: !currentStatus } : d)
+          prev.map((d) =>
+            d._id === id ? { ...d, isPublished: !currentStatus } : d,
+          ),
         );
       } else {
         const err = await res.json();
@@ -112,7 +132,9 @@ export default function DesignerDashboard() {
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center animate-pulse">
             <Palette className="w-5 h-5 text-white" />
           </div>
-          <p className="text-sm text-zinc-500 font-medium">Loading your studio...</p>
+          <p className="text-sm text-zinc-500 font-medium">
+            Loading your studio...
+          </p>
         </div>
       </div>
     );
@@ -120,7 +142,6 @@ export default function DesignerDashboard() {
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-950 overflow-x-hidden">
-
       {/* ======================== NAVBAR ======================== */}
       <header className="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
         <div className="container mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
@@ -195,7 +216,8 @@ export default function DesignerDashboard() {
               variants={fadeUpVariants}
               className="text-zinc-500 dark:text-zinc-400 text-base max-w-md"
             >
-              Create, manage, and publish your room layouts from your personal design studio.
+              Create, manage, and publish your room layouts from your personal
+              design studio.
             </motion.p>
           </motion.div>
         </div>
@@ -206,7 +228,10 @@ export default function DesignerDashboard() {
         {loadingDesigns ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse">
+              <div
+                key={i}
+                className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse"
+              >
                 <div className="aspect-video bg-zinc-100 dark:bg-zinc-800" />
                 <div className="p-5 space-y-3">
                   <div className="h-4 w-2/3 rounded bg-zinc-200 dark:bg-zinc-700" />
@@ -215,7 +240,6 @@ export default function DesignerDashboard() {
               </div>
             ))}
           </div>
-
         ) : designs.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -226,8 +250,12 @@ export default function DesignerDashboard() {
               <LayoutTemplate className="w-9 h-9 text-white" />
             </div>
             <div className="text-center">
-              <h3 className="text-zinc-900 dark:text-zinc-50 text-xl font-bold mb-1">No designs yet</h3>
-              <p className="text-zinc-500 text-sm">Create your first room layout to get started.</p>
+              <h3 className="text-zinc-900 dark:text-zinc-50 text-xl font-bold mb-1">
+                No designs yet
+              </h3>
+              <p className="text-zinc-500 text-sm">
+                Create your first room layout to get started.
+              </p>
             </div>
             <Button
               onClick={() => router.push("/editor")}
@@ -237,7 +265,6 @@ export default function DesignerDashboard() {
               <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
             </Button>
           </motion.div>
-
         ) : (
           <motion.div
             variants={staggerContainer}
@@ -246,25 +273,50 @@ export default function DesignerDashboard() {
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
             {designs.map((design) => (
-              <motion.div
-                key={design._id}
-                variants={cardVariants}
-                whileHover={{ y: -4, transition: { duration: 0.25 } }}
-                className="group"
-              >
-                <Card className="overflow-hidden flex flex-col border-0 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-xl hover:shadow-zinc-900/5 dark:hover:shadow-orange-900/5 transition-all duration-500 relative">
-                  {/* Gradient top border on hover */}
-                  <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-500 to-amber-400 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10" />
-
-                  {/* 3D Preview */}
-                  <div className="aspect-video relative overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-                    <DesignThumbnail3D design={design} />
-
+              <motion.div variants={cardVariants} key={design._id}>
+                <Card className="h-[460px] overflow-hidden flex flex-col group cursor-pointer border-zinc-200/60 dark:border-zinc-800/60 hover:border-orange-500/50 hover:shadow-2xl hover:shadow-orange-500/10 transition-all duration-500 rounded-3xl bg-white dark:bg-zinc-900/50 backdrop-blur-sm">
+                  <div className="h-[260px] bg-slate-100 dark:bg-slate-900 border-b border-zinc-100 dark:border-zinc-800 relative overflow-hidden">
                     {/* Hover overlay */}
-                    <div className="absolute inset-0 bg-zinc-900/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3 z-10">
+                    <div className="absolute inset-0 bg-zinc-900/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10 flex pt-4 justify-center pointer-events-none">
+                      <div className="flex items-center gap-2 bg-white/90 text-zinc-900 px-5 rounded-full font-semibold text-xs transform -translate-y-4 group-hover:translate-y-0 transition-all duration-300 shadow-xl h-8">
+                        <Edit2 className="w-3 h-3" />
+                        Edit Design
+                      </div>
+                    </div>
+
+                    {/* 3D Preview */}
+                    {design?.furnitureLayout ? (
+                      <div className="w-full h-full pointer-events-none">
+                        <ReadOnlyVisualizer
+                          roomConfig={design.roomConfig}
+                          rooms={design.rooms}
+                          doorOpenings={design.doorOpenings}
+                          furnitureLayout={design.furnitureLayout}
+                          mini={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center text-zinc-300">
+                        <Cuboid className="w-16 h-16 opacity-30" />
+                      </div>
+                    )}
+
+                    {/* Published badge */}
+                    {design.isPublished && (
+                      <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 bg-green-100/90 dark:bg-green-900/50 border border-green-200/50 dark:border-green-700/30 z-10 backdrop-blur-sm">
+                        <Globe className="w-3 h-3" />
+                        Public
+                      </div>
+                    )}
+
+                    {/* Edit / Delete actions */}
+                    <div className="absolute bottom-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20">
                       <Button
                         size="sm"
-                        onClick={() => router.push(`/editor?id=${design._id}`)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          router.push(`/editor?id=${design._id}`);
+                        }}
                         className="bg-gradient-to-r from-orange-600 to-amber-500 text-white border-0 hover:from-orange-700 hover:to-amber-600 shadow-md"
                       >
                         <Edit2 className="w-3.5 h-3.5 mr-1.5" /> Edit
@@ -272,46 +324,62 @@ export default function DesignerDashboard() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => deleteDesign(design._id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteDesign(design._id);
+                        }}
                         className="bg-white/10 border-white/20 text-white hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-300"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
-
-                    {/* Published badge */}
-                    {design.isPublished && (
-                      <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 bg-green-100/90 dark:bg-green-900/50 border border-green-200/50 dark:border-green-700/30 z-10 backdrop-blur-sm">
-                        <Globe className="w-3 h-3" />Public
-                      </div>
-                    )}
                   </div>
 
-                  {/* Card body */}
-                  <CardContent className="p-5 flex flex-col gap-4 flex-1">
-                    <div>
-                      <h3 className="font-bold text-zinc-900 dark:text-zinc-50 text-base truncate group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors duration-300 mb-0.5">
+                  <CardHeader className="p-6 pb-2">
+                    <div className="flex justify-between items-start gap-4 mb-2">
+                      <CardTitle className="text-xl font-bold leading-tight line-clamp-2 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
                         {design.name}
-                      </h3>
-                      <p className="text-xs text-zinc-400">
-                        {new Date(design.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                        {" · "}
-                        {design.furnitureLayout?.length || 0} item{(design.furnitureLayout?.length || 0) !== 1 ? "s" : ""}
-                      </p>
+                      </CardTitle>
                     </div>
+                    <CardDescription className="text-sm text-zinc-400">
+                      {new Date(design.updatedAt).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                      {" · "}
+                      {design.furnitureLayout?.length || 0} item
+                      {(design.furnitureLayout?.length || 0) !== 1 ? "s" : ""}
+                    </CardDescription>
+                  </CardHeader>
 
-                    {/* Publish row */}
-                    <div className="flex items-center justify-between pt-3 border-t border-zinc-100 dark:border-zinc-800">
-                      <span className="text-xs text-zinc-500 flex items-center gap-1.5">
-                        {design.isPublished ? (
-                          <><Globe className="w-3.5 h-3.5 text-green-500" /><span className="text-green-600 dark:text-green-400 font-medium">Public</span></>
-                        ) : (
-                          <><Lock className="w-3.5 h-3.5" />Private</>
-                        )}
-                      </span>
+                  <CardContent className="p-6 pt-4 mt-auto">
+                    <div className="flex justify-between items-center pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+                      <div className="flex flex-col">
+                        <span className="text-xs text-zinc-500 font-medium uppercase tracking-wider mb-1">
+                          Visibility
+                        </span>
+                        <span className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
+                          {design.isPublished ? (
+                            <>
+                              <Globe className="w-3.5 h-3.5 text-green-500" />
+                              <span className="text-green-600 dark:text-green-400">
+                                Public
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-3.5 h-3.5 text-zinc-400" />
+                              Private
+                            </>
+                          )}
+                        </span>
+                      </div>
                       <Switch
                         checked={design.isPublished}
-                        onCheckedChange={() => togglePublish(design._id, design.isPublished)}
+                        onCheckedChange={() =>
+                          togglePublish(design._id, design.isPublished)
+                        }
                       />
                     </div>
                   </CardContent>

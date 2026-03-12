@@ -1,12 +1,18 @@
 "use client";
 
-import { DesignThumbnail3D } from "@/components/designer/DesignThumbnail3D";
+import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -28,6 +34,7 @@ import {
   Eye,
   Upload,
   FileBox,
+  Cuboid,
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
@@ -39,15 +46,26 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 /* ── animation variants ── */
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.25, 0.46, 0.45, 0.94] as const } },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, ease: [0.25, 0.46, 0.45, 0.94] as const },
+  },
 };
 const stagger = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
+  },
 };
 const cardAnim = {
   hidden: { opacity: 0, y: 18 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: "easeOut" as const } },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.45, ease: "easeOut" as const },
+  },
 };
 
 type UserRow = {
@@ -78,13 +96,22 @@ type FurnitureRow = {
   isAvailable: boolean;
 };
 
-const TABS = ["overview", "users", "designs", "furniture", "add-designer"] as const;
+const TABS = [
+  "overview",
+  "users",
+  "designs",
+  "furniture",
+  "add-designer",
+] as const;
 type Tab = (typeof TABS)[number];
 
 const ROLE_COLORS: Record<string, string> = {
-  admin:    "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200/50",
-  designer: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200/50",
-  customer: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200/50",
+  admin:
+    "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200/50",
+  designer:
+    "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200/50",
+  customer:
+    "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200/50",
 };
 
 export default function AdminDashboard() {
@@ -103,7 +130,13 @@ export default function AdminDashboard() {
   const [furniture, setFurniture] = useState<FurnitureRow[]>([]);
   const [loadingFurniture, setLoadingFurniture] = useState(true);
   const [furnitureSearch, setFurnitureSearch] = useState("");
-  const [newFurniture, setNewFurniture] = useState({ label: "", category: "", width: 100, depth: 100, height: 100 });
+  const [newFurniture, setNewFurniture] = useState({
+    label: "",
+    category: "",
+    width: 100,
+    depth: 100,
+    height: 100,
+  });
   const [glbFile, setGlbFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [extractingDims, setExtractingDims] = useState(false);
@@ -111,13 +144,23 @@ export default function AdminDashboard() {
   const [addingFurniture, setAddingFurniture] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [designerData, setDesignerData] = useState({ name: "", email: "", password: "" });
+  const [designerData, setDesignerData] = useState({
+    name: "",
+    email: "",
+    password: "",
+  });
   const [creating, setCreating] = useState(false);
-  const [createMsg, setCreateMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [createMsg, setCreateMsg] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   /* ── auth guard ── */
   useEffect(() => {
-    if (status === "unauthenticated" || (session && session.user.role !== "admin")) {
+    if (
+      status === "unauthenticated" ||
+      (session && session.user.role !== "admin")
+    ) {
       router.push("/dashboard");
     }
   }, [status, session, router]);
@@ -169,7 +212,11 @@ export default function AdminDashboard() {
       body: JSON.stringify({ role }),
     });
     if (res.ok) {
-      setUsers((prev) => prev.map((u) => (u._id === id ? { ...u, role: role as UserRow["role"] } : u)));
+      setUsers((prev) =>
+        prev.map((u) =>
+          u._id === id ? { ...u, role: role as UserRow["role"] } : u,
+        ),
+      );
     }
   };
 
@@ -187,13 +234,17 @@ export default function AdminDashboard() {
       body: JSON.stringify({ isPublished: !current }),
     });
     if (res.ok) {
-      setDesigns((prev) => prev.map((d) => (d._id === id ? { ...d, isPublished: !current } : d)));
+      setDesigns((prev) =>
+        prev.map((d) => (d._id === id ? { ...d, isPublished: !current } : d)),
+      );
     }
   };
 
   const deleteDesign = async (id: string) => {
     if (!confirm("Delete this design? This cannot be undone.")) return;
-    const res = await fetch(`/api/admin/designs?id=${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/admin/designs?id=${id}`, {
+      method: "DELETE",
+    });
     if (res.ok) setDesigns((prev) => prev.filter((d) => d._id !== id));
   };
 
@@ -205,7 +256,9 @@ export default function AdminDashboard() {
       body: JSON.stringify({ isAvailable: !current }),
     });
     if (res.ok) {
-      setFurniture((prev) => prev.map((f) => (f._id === id ? { ...f, isAvailable: !current } : f)));
+      setFurniture((prev) =>
+        prev.map((f) => (f._id === id ? { ...f, isAvailable: !current } : f)),
+      );
     }
   };
 
@@ -231,7 +284,12 @@ export default function AdminDashboard() {
       const w = Math.round(size.x * 100);
       const d = Math.round(size.z * 100);
       const h = Math.round(size.y * 100);
-      setNewFurniture((prev) => ({ ...prev, width: w || 100, depth: d || 100, height: h || 100 }));
+      setNewFurniture((prev) => ({
+        ...prev,
+        width: w || 100,
+        depth: d || 100,
+        height: h || 100,
+      }));
     } catch (err) {
       console.error("Dimension extraction failed:", err);
     } finally {
@@ -250,7 +308,12 @@ export default function AdminDashboard() {
       // Auto-fill label from filename if empty
       setNewFurniture((prev) => ({
         ...prev,
-        label: prev.label || file.name.replace(/\.glb$/i, "").replace(/([A-Z])/g, " $1").trim(),
+        label:
+          prev.label ||
+          file.name
+            .replace(/\.glb$/i, "")
+            .replace(/([A-Z])/g, " $1")
+            .trim(),
       }));
       extractDimensions(file);
     },
@@ -270,7 +333,10 @@ export default function AdminDashboard() {
       setUploading(true);
       const formData = new FormData();
       formData.append("file", glbFile);
-      const uploadRes = await fetch("/api/furniture/upload", { method: "POST", body: formData });
+      const uploadRes = await fetch("/api/furniture/upload", {
+        method: "POST",
+        body: formData,
+      });
       if (!uploadRes.ok) {
         const err = await uploadRes.json();
         throw new Error(err.error || "Upload failed");
@@ -285,7 +351,13 @@ export default function AdminDashboard() {
         body: JSON.stringify({ ...newFurniture, file: url }),
       });
       if (!res.ok) throw new Error("Failed to add furniture");
-      setNewFurniture({ label: "", category: "", width: 100, depth: 100, height: 100 });
+      setNewFurniture({
+        label: "",
+        category: "",
+        width: 100,
+        depth: 100,
+        height: 100,
+      });
       setGlbFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       fetchFurniture();
@@ -311,7 +383,10 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Failed to create designer");
-      setCreateMsg({ type: "success", text: "Designer account created successfully." });
+      setCreateMsg({
+        type: "success",
+        text: "Designer account created successfully.",
+      });
       setDesignerData({ name: "", email: "", password: "" });
       fetchUsers();
     } catch (err: unknown) {
@@ -323,10 +398,10 @@ export default function AdminDashboard() {
 
   /* ── derived stats ── */
   const stats = {
-    totalUsers:   users.length,
-    designers:    users.filter((u) => u.role === "designer").length,
+    totalUsers: users.length,
+    designers: users.filter((u) => u.role === "designer").length,
     totalDesigns: designs.length,
-    published:    designs.filter((d) => d.isPublished).length,
+    published: designs.filter((d) => d.isPublished).length,
   };
 
   const filteredUsers = users.filter(
@@ -343,7 +418,9 @@ export default function AdminDashboard() {
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-600 to-amber-500 flex items-center justify-center animate-pulse">
             <ShieldAlert className="w-5 h-5 text-white" />
           </div>
-          <p className="text-sm text-zinc-500 font-medium">Loading admin portal...</p>
+          <p className="text-sm text-zinc-500 font-medium">
+            Loading admin portal...
+          </p>
         </div>
       </div>
     );
@@ -351,7 +428,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-950 overflow-x-hidden">
-
       {/* ───── NAVBAR ───── */}
       <header className="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
         <div className="container mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
@@ -359,7 +435,9 @@ export default function AdminDashboard() {
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-600 to-amber-500 flex items-center justify-center">
               <ShieldAlert className="w-4 h-4 text-white" />
             </div>
-            <span className="text-lg font-bold text-zinc-900 dark:text-zinc-50">Admin Portal</span>
+            <span className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+              Admin Portal
+            </span>
             <Badge className="bg-orange-100/80 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200/50 dark:border-orange-800/30 font-medium text-xs">
               {session.user.name || session.user.email}
             </Badge>
@@ -384,20 +462,31 @@ export default function AdminDashboard() {
         </div>
 
         <div className="container mx-auto px-4 sm:px-8 text-center">
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="flex flex-col items-center gap-4">
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="flex flex-col items-center gap-4"
+          >
             <motion.div variants={fadeUp}>
               <Badge className="bg-orange-100/80 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200/50 dark:border-orange-800/30 font-medium px-4 py-1.5 text-xs uppercase tracking-wider">
                 <Sparkles className="h-3 w-3 mr-1.5" />
                 System Administration
               </Badge>
             </motion.div>
-            <motion.h1 variants={fadeUp} className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+            <motion.h1
+              variants={fadeUp}
+              className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50"
+            >
               Admin{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-orange-500">
                 Dashboard
               </span>
             </motion.h1>
-            <motion.p variants={fadeUp} className="text-zinc-500 dark:text-zinc-400 text-sm max-w-md">
+            <motion.p
+              variants={fadeUp}
+              className="text-zinc-500 dark:text-zinc-400 text-sm max-w-md"
+            >
               Manage users, moderate designs, and configure the platform.
             </motion.p>
           </motion.div>
@@ -410,10 +499,30 @@ export default function AdminDashboard() {
             className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 max-w-3xl mx-auto"
           >
             {[
-              { label: "Total Users",   value: stats.totalUsers,   icon: Users,          color: "text-orange-600" },
-              { label: "Designers",     value: stats.designers,    icon: UserCog,         color: "text-amber-600" },
-              { label: "Total Designs", value: stats.totalDesigns, icon: LayoutTemplate,  color: "text-orange-500" },
-              { label: "Published",     value: stats.published,    icon: Globe,           color: "text-green-600" },
+              {
+                label: "Total Users",
+                value: stats.totalUsers,
+                icon: Users,
+                color: "text-orange-600",
+              },
+              {
+                label: "Designers",
+                value: stats.designers,
+                icon: UserCog,
+                color: "text-amber-600",
+              },
+              {
+                label: "Total Designs",
+                value: stats.totalDesigns,
+                icon: LayoutTemplate,
+                color: "text-orange-500",
+              },
+              {
+                label: "Published",
+                value: stats.published,
+                icon: Globe,
+                color: "text-green-600",
+              },
             ].map((s) => (
               <motion.div
                 key={s.label}
@@ -421,7 +530,9 @@ export default function AdminDashboard() {
                 className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col gap-1 shadow-sm hover:shadow-md hover:shadow-orange-500/5 transition-shadow"
               >
                 <s.icon className={`w-5 h-5 ${s.color} mb-1`} />
-                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{s.value}</span>
+                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                  {s.value}
+                </span>
                 <span className="text-xs text-zinc-500">{s.label}</span>
               </motion.div>
             ))}
@@ -434,11 +545,11 @@ export default function AdminDashboard() {
         <div className="flex gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 rounded-xl w-fit">
           {(
             [
-              { id: "overview",      label: "Overview",      icon: Sparkles },
-              { id: "users",         label: "Users",         icon: Users },
-              { id: "designs",       label: "Designs",       icon: LayoutTemplate },
-              { id: "furniture",     label: "Furniture",     icon: Sofa },
-              { id: "add-designer",  label: "Add Designer",  icon: Plus },
+              { id: "overview", label: "Overview", icon: Sparkles },
+              { id: "users", label: "Users", icon: Users },
+              { id: "designs", label: "Designs", icon: LayoutTemplate },
+              { id: "furniture", label: "Furniture", icon: Sofa },
+              { id: "add-designer", label: "Add Designer", icon: Plus },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -459,15 +570,24 @@ export default function AdminDashboard() {
 
       {/* ───── MAIN CONTENT ───── */}
       <main className="flex-1 container mx-auto px-4 sm:px-8 py-8">
-
         {/* ══ OVERVIEW TAB ══ */}
         {activeTab === "overview" && (
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-6">
-            <motion.h2 variants={fadeUp} className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="space-y-6"
+          >
+            <motion.h2
+              variants={fadeUp}
+              className="text-xl font-bold text-zinc-900 dark:text-zinc-50"
+            >
               Platform Overview
             </motion.h2>
-            <motion.div variants={stagger} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
+            <motion.div
+              variants={stagger}
+              className="grid grid-cols-1 md:grid-cols-2 gap-6"
+            >
               {/* recent users */}
               <motion.div variants={cardAnim}>
                 <Card className="border-0 bg-white dark:bg-zinc-900 shadow-sm">
@@ -478,18 +598,28 @@ export default function AdminDashboard() {
                     {loadingUsers ? (
                       <div className="space-y-2">
                         {[1, 2, 3].map((i) => (
-                          <div key={i} className="h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
+                          <div
+                            key={i}
+                            className="h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse"
+                          />
                         ))}
                       </div>
                     ) : (
                       <ul className="space-y-2">
                         {users.slice(0, 5).map((u) => (
-                          <li key={u._id} className="flex items-center justify-between py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0">
+                          <li
+                            key={u._id}
+                            className="flex items-center justify-between py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0"
+                          >
                             <div>
-                              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{u.name}</p>
+                              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                                {u.name}
+                              </p>
                               <p className="text-xs text-zinc-400">{u.email}</p>
                             </div>
-                            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[u.role]}`}>
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[u.role]}`}
+                            >
                               {u.role}
                             </span>
                           </li>
@@ -513,21 +643,32 @@ export default function AdminDashboard() {
                 <Card className="border-0 bg-white dark:bg-zinc-900 shadow-sm">
                   <CardContent className="p-6">
                     <h3 className="font-semibold text-zinc-900 dark:text-zinc-50 mb-4 flex items-center gap-2">
-                      <LayoutTemplate className="w-4 h-4 text-orange-500" /> Recent Designs
+                      <LayoutTemplate className="w-4 h-4 text-orange-500" />{" "}
+                      Recent Designs
                     </h3>
                     {loadingDesigns ? (
                       <div className="space-y-2">
                         {[1, 2, 3].map((i) => (
-                          <div key={i} className="h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse" />
+                          <div
+                            key={i}
+                            className="h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse"
+                          />
                         ))}
                       </div>
                     ) : (
                       <ul className="space-y-2">
                         {designs.slice(0, 5).map((d) => (
-                          <li key={d._id} className="flex items-center justify-between py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0">
+                          <li
+                            key={d._id}
+                            className="flex items-center justify-between py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0"
+                          >
                             <div>
-                              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{d.name}</p>
-                              <p className="text-xs text-zinc-400">{d.userId?.name || "Unknown"}</p>
+                              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                                {d.name}
+                              </p>
+                              <p className="text-xs text-zinc-400">
+                                {d.userId?.name || "Unknown"}
+                              </p>
                             </div>
                             {d.isPublished ? (
                               <span className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium">
@@ -559,9 +700,19 @@ export default function AdminDashboard() {
 
         {/* ══ USERS TAB ══ */}
         {activeTab === "users" && (
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-4">
-            <motion.div variants={fadeUp} className="flex items-center justify-between flex-wrap gap-3">
-              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">User Management</h2>
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="space-y-4"
+          >
+            <motion.div
+              variants={fadeUp}
+              className="flex items-center justify-between flex-wrap gap-3"
+            >
+              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
+                User Management
+              </h2>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" />
                 <Input
@@ -576,25 +727,44 @@ export default function AdminDashboard() {
             {loadingUsers ? (
               <div className="space-y-2">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-14 rounded-xl bg-zinc-100 dark:bg-zinc-800/60 animate-pulse" />
+                  <div
+                    key={i}
+                    className="h-14 rounded-xl bg-zinc-100 dark:bg-zinc-800/60 animate-pulse"
+                  />
                 ))}
               </div>
             ) : (
-              <motion.div variants={stagger} className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+              <motion.div
+                variants={stagger}
+                className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm"
+              >
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">Name</th>
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden sm:table-cell">Email</th>
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">Role</th>
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden md:table-cell">Joined</th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">
+                        Name
+                      </th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden sm:table-cell">
+                        Email
+                      </th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">
+                        Role
+                      </th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden md:table-cell">
+                        Joined
+                      </th>
                       <th className="py-3 px-5" />
                     </tr>
                   </thead>
                   <tbody>
                     {filteredUsers.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-12 text-center text-zinc-400 text-sm">No users found.</td>
+                        <td
+                          colSpan={5}
+                          className="py-12 text-center text-zinc-400 text-sm"
+                        >
+                          No users found.
+                        </td>
                       </tr>
                     )}
                     {filteredUsers.map((u) => (
@@ -603,17 +773,25 @@ export default function AdminDashboard() {
                         variants={cardAnim}
                         className="border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-orange-50/30 dark:hover:bg-orange-900/5 transition-colors"
                       >
-                        <td className="py-3 px-5 font-medium text-zinc-900 dark:text-zinc-50">{u.name}</td>
-                        <td className="py-3 px-5 text-zinc-400 hidden sm:table-cell">{u.email}</td>
+                        <td className="py-3 px-5 font-medium text-zinc-900 dark:text-zinc-50">
+                          {u.name}
+                        </td>
+                        <td className="py-3 px-5 text-zinc-400 hidden sm:table-cell">
+                          {u.email}
+                        </td>
                         <td className="py-3 px-5">
                           {u.role === "admin" ? (
-                            <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[u.role]}`}>
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[u.role]}`}
+                            >
                               admin
                             </span>
                           ) : (
                             <select
                               value={u.role}
-                              onChange={(e) => changeRole(u._id, e.target.value)}
+                              onChange={(e) =>
+                                changeRole(u._id, e.target.value)
+                              }
                               className="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
                             >
                               <option value="customer">customer</option>
@@ -622,7 +800,11 @@ export default function AdminDashboard() {
                           )}
                         </td>
                         <td className="py-3 px-5 text-zinc-400 text-xs hidden md:table-cell">
-                          {new Date(u.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          {new Date(u.createdAt).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}
                         </td>
                         <td className="py-3 px-5">
                           {u.role !== "admin" && (
@@ -647,15 +829,26 @@ export default function AdminDashboard() {
 
         {/* ══ DESIGNS TAB ══ */}
         {activeTab === "designs" && (
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-5">
-            <motion.h2 variants={fadeUp} className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="space-y-5"
+          >
+            <motion.h2
+              variants={fadeUp}
+              className="text-xl font-bold text-zinc-900 dark:text-zinc-50"
+            >
               Design Moderation
             </motion.h2>
 
             {loadingDesigns ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse">
+                  <div
+                    key={i}
+                    className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 animate-pulse"
+                  >
                     <div className="aspect-video bg-zinc-100 dark:bg-zinc-800" />
                     <div className="p-5 space-y-3">
                       <div className="h-4 w-2/3 rounded bg-zinc-200 dark:bg-zinc-700" />
@@ -669,31 +862,53 @@ export default function AdminDashboard() {
                 <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-600 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-600/20">
                   <LayoutTemplate className="w-8 h-8 text-white" />
                 </div>
-                <p className="text-zinc-500 text-sm">No designs in the system yet.</p>
+                <p className="text-zinc-500 text-sm">
+                  No designs in the system yet.
+                </p>
               </div>
             ) : (
-              <motion.div variants={stagger} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <motion.div
+                variants={stagger}
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+              >
                 {designs.map((d) => (
-                  <motion.div
-                    key={d._id}
-                    variants={cardAnim}
-                    whileHover={{ y: -4, transition: { duration: 0.2 } }}
-                    className="group"
-                  >
-                    <Card className="overflow-hidden flex flex-col border-0 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-xl hover:shadow-orange-900/5 transition-all duration-500 relative">
-                      {/* Top gradient border on hover */}
-                      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-orange-500 to-amber-400 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10" />
+                  <motion.div variants={cardAnim} key={d._id}>
+                    <Card className="h-[460px] overflow-hidden flex flex-col group cursor-pointer border-zinc-200/60 dark:border-zinc-800/60 hover:border-orange-500/50 hover:shadow-2xl hover:shadow-orange-500/10 transition-all duration-500 rounded-3xl bg-white dark:bg-zinc-900/50 backdrop-blur-sm">
+                      <div className="h-[260px] bg-slate-100 dark:bg-slate-900 border-b border-zinc-100 dark:border-zinc-800 relative overflow-hidden">
+                        {/* Hover overlay */}
+                        <div className="absolute inset-0 bg-zinc-900/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10 flex pt-4 justify-center pointer-events-none">
+                          <div className="flex items-center gap-2 bg-white/90 text-zinc-900 px-5 rounded-full font-semibold text-xs transform -translate-y-4 group-hover:translate-y-0 transition-all duration-300 shadow-xl h-8">
+                            <Eye className="w-3 h-3" />
+                            Admin View
+                          </div>
+                        </div>
 
-                      {/* 3D preview */}
-                      <div className="aspect-video relative overflow-hidden bg-slate-900">
-                        <DesignThumbnail3D design={d} />
+                        {/* 3D Preview */}
+                        {d.furnitureLayout ? (
+                          <div className="w-full h-full pointer-events-none">
+                            <ReadOnlyVisualizer
+                              roomConfig={(d as any).roomConfig}
+                              rooms={(d as any).rooms}
+                              doorOpenings={(d as any).doorOpenings}
+                              furnitureLayout={d.furnitureLayout as any}
+                              mini={true}
+                            />
+                          </div>
+                        ) : (
+                          <div className="absolute inset-0 flex items-center justify-center text-zinc-300">
+                            <Cuboid className="w-16 h-16 opacity-30" />
+                          </div>
+                        )}
+
+                        {/* Published badge */}
                         {d.isPublished && (
-                          <div className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 bg-green-100/90 dark:bg-green-900/50 border border-green-200/50 dark:border-green-700/30 z-10 backdrop-blur-sm">
+                          <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 bg-green-100/90 dark:bg-green-900/50 border border-green-200/50 dark:border-green-700/30 z-10 backdrop-blur-sm">
                             <Globe className="w-3 h-3" /> Public
                           </div>
                         )}
-                        {/* hover actions */}
-                        <div className="absolute inset-0 bg-zinc-900/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3 z-10">
+
+                        {/* Delete button */}
+                        <div className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20">
                           <Button
                             size="sm"
                             variant="outline"
@@ -705,28 +920,49 @@ export default function AdminDashboard() {
                         </div>
                       </div>
 
-                      <CardContent className="p-4 flex flex-col gap-3 flex-1">
-                        <div>
-                          <h3 className="font-bold text-zinc-900 dark:text-zinc-50 text-sm truncate group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                      <CardHeader className="p-6 pb-2">
+                        <div className="flex justify-between items-start gap-4 mb-2">
+                          <CardTitle className="text-xl font-bold leading-tight line-clamp-2 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
                             {d.name}
-                          </h3>
-                          <p className="text-xs text-zinc-400 mt-0.5">
-                            by {d.userId?.name || "Unknown"} ·{" "}
-                            {new Date(d.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                          </p>
+                          </CardTitle>
                         </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                          <span className="text-xs text-zinc-500 flex items-center gap-1.5">
-                            {d.isPublished ? (
-                              <><Globe className="w-3.5 h-3.5 text-green-500" /><span className="text-green-600 dark:text-green-400 font-medium">Public</span></>
-                            ) : (
-                              <><Lock className="w-3.5 h-3.5" />Private</>
-                            )}
+                        <CardDescription className="text-sm flex items-center gap-2">
+                          <div className="w-5 h-5 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold text-zinc-600 dark:text-zinc-400">
+                            {d.userId?.name?.charAt(0) || "U"}
+                          </div>
+                          <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                            {d.userId?.name || "Unknown Designer"}
                           </span>
+                        </CardDescription>
+                      </CardHeader>
+
+                      <CardContent className="p-6 pt-4 mt-auto">
+                        <div className="flex justify-between items-center pt-4 border-t border-zinc-100 dark:border-zinc-800/80">
+                          <div className="flex flex-col">
+                            <span className="text-xs text-zinc-500 font-medium uppercase tracking-wider mb-1">
+                              Visibility
+                            </span>
+                            <span className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
+                              {d.isPublished ? (
+                                <>
+                                  <Globe className="w-3.5 h-3.5 text-green-500" />
+                                  <span className="text-green-600 dark:text-green-400">
+                                    Public
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="w-3.5 h-3.5 text-zinc-400" />
+                                  Private
+                                </>
+                              )}
+                            </span>
+                          </div>
                           <Switch
                             checked={d.isPublished}
-                            onCheckedChange={() => togglePublish(d._id, d.isPublished)}
+                            onCheckedChange={() =>
+                              togglePublish(d._id, d.isPublished)
+                            }
                           />
                         </div>
                       </CardContent>
@@ -740,9 +976,19 @@ export default function AdminDashboard() {
 
         {/* ══ FURNITURE TAB ══ */}
         {activeTab === "furniture" && (
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-4">
-            <motion.div variants={fadeUp} className="flex items-center justify-between flex-wrap gap-3">
-              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">Furniture Configuration</h2>
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="space-y-4"
+          >
+            <motion.div
+              variants={fadeUp}
+              className="flex items-center justify-between flex-wrap gap-3"
+            >
+              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
+                Furniture Configuration
+              </h2>
               <div className="flex items-center gap-3">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" />
@@ -756,8 +1002,13 @@ export default function AdminDashboard() {
               </div>
             </motion.div>
 
-            <motion.div variants={fadeUp} className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
-              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-4">Add New Model</h3>
+            <motion.div
+              variants={fadeUp}
+              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm"
+            >
+              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-4">
+                Add New Model
+              </h3>
               <form onSubmit={handleAddFurniture} className="space-y-4">
                 {/* ── GLB File Drop Zone ── */}
                 <div
@@ -769,7 +1020,10 @@ export default function AdminDashboard() {
                         : "border-zinc-300 dark:border-zinc-700 hover:border-orange-400 dark:hover:border-orange-500 hover:bg-orange-50/30 dark:hover:bg-orange-900/5"
                   }`}
                   onClick={() => fileInputRef.current?.click()}
-                  onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                   onDrop={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -790,13 +1044,20 @@ export default function AdminDashboard() {
                   {extractingDims ? (
                     <div className="flex flex-col items-center gap-2">
                       <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400 font-medium">Extracting dimensions…</p>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400 font-medium">
+                        Extracting dimensions…
+                      </p>
                     </div>
                   ) : glbFile ? (
                     <div className="flex flex-col items-center gap-2">
                       <CheckCircle2 className="w-8 h-8 text-green-500" />
-                      <p className="text-sm text-zinc-700 dark:text-zinc-300 font-medium">{glbFile.name}</p>
-                      <p className="text-xs text-zinc-400">{(glbFile.size / 1024 / 1024).toFixed(2)} MB · Click or drop to replace</p>
+                      <p className="text-sm text-zinc-700 dark:text-zinc-300 font-medium">
+                        {glbFile.name}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        {(glbFile.size / 1024 / 1024).toFixed(2)} MB · Click or
+                        drop to replace
+                      </p>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-2">
@@ -805,9 +1066,18 @@ export default function AdminDashboard() {
                       </div>
                       <div>
                         <p className="text-sm text-zinc-600 dark:text-zinc-400 font-medium">
-                          Drop a <span className="font-mono text-orange-600 dark:text-orange-400">.glb</span> file here or <span className="text-orange-600 dark:text-orange-400 underline underline-offset-2">browse</span>
+                          Drop a{" "}
+                          <span className="font-mono text-orange-600 dark:text-orange-400">
+                            .glb
+                          </span>{" "}
+                          file here or{" "}
+                          <span className="text-orange-600 dark:text-orange-400 underline underline-offset-2">
+                            browse
+                          </span>
                         </p>
-                        <p className="text-xs text-zinc-400 mt-1">Dimensions will be extracted automatically</p>
+                        <p className="text-xs text-zinc-400 mt-1">
+                          Dimensions will be extracted automatically
+                        </p>
                       </div>
                     </div>
                   )}
@@ -823,39 +1093,128 @@ export default function AdminDashboard() {
                 {/* ── Details Grid ── */}
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 items-end">
                   <div className="space-y-1.5 col-span-2 lg:col-span-1">
-                    <Label htmlFor="fLabel" className="text-xs">Label</Label>
-                    <Input id="fLabel" required placeholder="Modern Chair" className="h-8 text-xs" value={newFurniture.label} onChange={e => setNewFurniture({...newFurniture, label: e.target.value})} />
+                    <Label htmlFor="fLabel" className="text-xs">
+                      Label
+                    </Label>
+                    <Input
+                      id="fLabel"
+                      required
+                      placeholder="Modern Chair"
+                      className="h-8 text-xs"
+                      value={newFurniture.label}
+                      onChange={(e) =>
+                        setNewFurniture({
+                          ...newFurniture,
+                          label: e.target.value,
+                        })
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5 col-span-2 lg:col-span-1">
-                    <Label htmlFor="fCategory" className="text-xs">Category</Label>
-                    <Input id="fCategory" required placeholder="Chairs" className="h-8 text-xs" value={newFurniture.category} onChange={e => setNewFurniture({...newFurniture, category: e.target.value})} />
+                    <Label htmlFor="fCategory" className="text-xs">
+                      Category
+                    </Label>
+                    <Input
+                      id="fCategory"
+                      required
+                      placeholder="Chairs"
+                      className="h-8 text-xs"
+                      value={newFurniture.category}
+                      onChange={(e) =>
+                        setNewFurniture({
+                          ...newFurniture,
+                          category: e.target.value,
+                        })
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="fWidth" className="text-xs flex items-center gap-1">
+                    <Label
+                      htmlFor="fWidth"
+                      className="text-xs flex items-center gap-1"
+                    >
                       Width (cm)
-                      {extractingDims && <Loader2 className="w-3 h-3 animate-spin text-orange-500" />}
+                      {extractingDims && (
+                        <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
+                      )}
                     </Label>
-                    <Input id="fWidth" type="number" required className="h-8 text-xs" value={newFurniture.width} onChange={e => setNewFurniture({...newFurniture, width: parseInt(e.target.value) || 0})} />
+                    <Input
+                      id="fWidth"
+                      type="number"
+                      required
+                      className="h-8 text-xs"
+                      value={newFurniture.width}
+                      onChange={(e) =>
+                        setNewFurniture({
+                          ...newFurniture,
+                          width: parseInt(e.target.value) || 0,
+                        })
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="fDepth" className="text-xs flex items-center gap-1">
+                    <Label
+                      htmlFor="fDepth"
+                      className="text-xs flex items-center gap-1"
+                    >
                       Depth (cm)
-                      {extractingDims && <Loader2 className="w-3 h-3 animate-spin text-orange-500" />}
+                      {extractingDims && (
+                        <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
+                      )}
                     </Label>
-                    <Input id="fDepth" type="number" required className="h-8 text-xs" value={newFurniture.depth} onChange={e => setNewFurniture({...newFurniture, depth: parseInt(e.target.value) || 0})} />
+                    <Input
+                      id="fDepth"
+                      type="number"
+                      required
+                      className="h-8 text-xs"
+                      value={newFurniture.depth}
+                      onChange={(e) =>
+                        setNewFurniture({
+                          ...newFurniture,
+                          depth: parseInt(e.target.value) || 0,
+                        })
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="fHeight" className="text-xs flex items-center gap-1">
+                    <Label
+                      htmlFor="fHeight"
+                      className="text-xs flex items-center gap-1"
+                    >
                       Height (cm)
-                      {extractingDims && <Loader2 className="w-3 h-3 animate-spin text-orange-500" />}
+                      {extractingDims && (
+                        <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
+                      )}
                     </Label>
-                    <Input id="fHeight" type="number" required className="h-8 text-xs" value={newFurniture.height} onChange={e => setNewFurniture({...newFurniture, height: parseInt(e.target.value) || 0})} />
+                    <Input
+                      id="fHeight"
+                      type="number"
+                      required
+                      className="h-8 text-xs"
+                      value={newFurniture.height}
+                      onChange={(e) =>
+                        setNewFurniture({
+                          ...newFurniture,
+                          height: parseInt(e.target.value) || 0,
+                        })
+                      }
+                    />
                   </div>
-                  <Button type="submit" disabled={addingFurniture || uploading || !glbFile} className="h-8 w-full col-span-2 lg:col-span-1 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 text-xs shadow-none">
+                  <Button
+                    type="submit"
+                    disabled={addingFurniture || uploading || !glbFile}
+                    className="h-8 w-full col-span-2 lg:col-span-1 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 text-xs shadow-none"
+                  >
                     {addingFurniture ? (
-                      <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />{uploading ? "Uploading…" : "Saving…"}</>
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
+                        {uploading ? "Uploading…" : "Saving…"}
+                      </>
                     ) : (
-                      <><Plus className="w-3.5 h-3.5 mr-1" />Add</>
+                      <>
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        Add
+                      </>
                     )}
                   </Button>
                 </div>
@@ -865,70 +1224,115 @@ export default function AdminDashboard() {
             {loadingFurniture ? (
               <div className="space-y-2">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-14 rounded-xl bg-zinc-100 dark:bg-zinc-800/60 animate-pulse" />
+                  <div
+                    key={i}
+                    className="h-14 rounded-xl bg-zinc-100 dark:bg-zinc-800/60 animate-pulse"
+                  />
                 ))}
               </div>
             ) : (
-              <motion.div variants={stagger} className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
+              <motion.div
+                variants={stagger}
+                className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm"
+              >
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">Model</th>
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden sm:table-cell">Category</th>
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden md:table-cell">Dimensions (WxDxH)</th>
-                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">Status</th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">
+                        Model
+                      </th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden sm:table-cell">
+                        Category
+                      </th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide hidden md:table-cell">
+                        Dimensions (WxDxH)
+                      </th>
+                      <th className="text-left py-3 px-5 font-medium text-zinc-500 text-xs uppercase tracking-wide">
+                        Status
+                      </th>
                       <th className="py-3 px-5" />
                     </tr>
                   </thead>
                   <tbody>
                     {furniture
-                      .filter((f) => f.label.toLowerCase().includes(furnitureSearch.toLowerCase()) || f.category.toLowerCase().includes(furnitureSearch.toLowerCase()))
+                      .filter(
+                        (f) =>
+                          f.label
+                            .toLowerCase()
+                            .includes(furnitureSearch.toLowerCase()) ||
+                          f.category
+                            .toLowerCase()
+                            .includes(furnitureSearch.toLowerCase()),
+                      )
                       .map((f) => (
-                      <motion.tr
-                        key={f._id}
-                        variants={cardAnim}
-                        className={`border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-orange-50/30 dark:hover:bg-orange-900/5 transition-colors ${!f.isAvailable ? 'opacity-60 saturate-50' : ''}`}
-                      >
-                        <td className="py-3 px-5">
-                          <p className="font-medium text-zinc-900 dark:text-zinc-50">{f.label}</p>
-                          <p className="text-xs text-zinc-400 font-mono mt-0.5 truncate max-w-[200px]" title={f.file}>
-                            {f.file.startsWith("http") ? f.file.split("/").pop() : `${f.file}.glb`}
-                          </p>
-                        </td>
-                        <td className="py-3 px-5 text-zinc-500 hidden sm:table-cell">
-                          <Badge variant="outline" className="font-normal text-[10px] uppercase border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 bg-white dark:bg-zinc-800">
-                            {f.category}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-5 text-zinc-400 text-xs hidden md:table-cell tracking-wider font-mono">
-                          {f.width}<span className="text-zinc-300 dark:text-zinc-600 mx-0.5">×</span>{f.depth}<span className="text-zinc-300 dark:text-zinc-600 mx-0.5">×</span>{f.height}
-                        </td>
-                        <td className="py-3 px-5">
-                          <div className="flex items-center gap-2">
-                            <Switch
-                              checked={f.isAvailable}
-                              onCheckedChange={() => toggleFurnitureAvailability(f._id, f.isAvailable)}
-                              className="data-[state=checked]:bg-green-500"
-                            />
-                            {f.isAvailable ? (
-                              <Eye className="w-3.5 h-3.5 text-green-500" />
-                            ) : (
-                              <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-5 text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => deleteFurniture(f._id)}
-                            className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 h-7 w-7 p-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </td>
-                      </motion.tr>
-                    ))}
+                        <motion.tr
+                          key={f._id}
+                          variants={cardAnim}
+                          className={`border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-orange-50/30 dark:hover:bg-orange-900/5 transition-colors ${!f.isAvailable ? "opacity-60 saturate-50" : ""}`}
+                        >
+                          <td className="py-3 px-5">
+                            <p className="font-medium text-zinc-900 dark:text-zinc-50">
+                              {f.label}
+                            </p>
+                            <p
+                              className="text-xs text-zinc-400 font-mono mt-0.5 truncate max-w-[200px]"
+                              title={f.file}
+                            >
+                              {f.file.startsWith("http")
+                                ? f.file.split("/").pop()
+                                : `${f.file}.glb`}
+                            </p>
+                          </td>
+                          <td className="py-3 px-5 text-zinc-500 hidden sm:table-cell">
+                            <Badge
+                              variant="outline"
+                              className="font-normal text-[10px] uppercase border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 bg-white dark:bg-zinc-800"
+                            >
+                              {f.category}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-5 text-zinc-400 text-xs hidden md:table-cell tracking-wider font-mono">
+                            {f.width}
+                            <span className="text-zinc-300 dark:text-zinc-600 mx-0.5">
+                              ×
+                            </span>
+                            {f.depth}
+                            <span className="text-zinc-300 dark:text-zinc-600 mx-0.5">
+                              ×
+                            </span>
+                            {f.height}
+                          </td>
+                          <td className="py-3 px-5">
+                            <div className="flex items-center gap-2">
+                              <Switch
+                                checked={f.isAvailable}
+                                onCheckedChange={() =>
+                                  toggleFurnitureAvailability(
+                                    f._id,
+                                    f.isAvailable,
+                                  )
+                                }
+                                className="data-[state=checked]:bg-green-500"
+                              />
+                              {f.isAvailable ? (
+                                <Eye className="w-3.5 h-3.5 text-green-500" />
+                              ) : (
+                                <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-5 text-right">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => deleteFurniture(f._id)}
+                              className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 h-7 w-7 p-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </td>
+                        </motion.tr>
+                      ))}
                   </tbody>
                 </table>
               </motion.div>
@@ -938,15 +1342,24 @@ export default function AdminDashboard() {
 
         {/* ══ ADD DESIGNER TAB ══ */}
         {activeTab === "add-designer" && (
-          <motion.div variants={stagger} initial="hidden" animate="visible" className="max-w-xl">
-            <motion.h2 variants={fadeUp} className="text-xl font-bold text-zinc-900 dark:text-zinc-50 mb-5">
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="max-w-xl"
+          >
+            <motion.h2
+              variants={fadeUp}
+              className="text-xl font-bold text-zinc-900 dark:text-zinc-50 mb-5"
+            >
               Create Designer Account
             </motion.h2>
             <motion.div variants={cardAnim}>
               <Card className="border-0 bg-white dark:bg-zinc-900 shadow-sm">
                 <CardContent className="p-6">
                   <p className="text-sm text-zinc-500 mb-6">
-                    Provision a new Designer account. The user will be able to log in and access the Design Studio immediately.
+                    Provision a new Designer account. The user will be able to
+                    log in and access the Design Studio immediately.
                   </p>
 
                   {createMsg && (
@@ -969,7 +1382,12 @@ export default function AdminDashboard() {
                         required
                         placeholder="Alice Designer"
                         value={designerData.name}
-                        onChange={(e) => setDesignerData({ ...designerData, name: e.target.value })}
+                        onChange={(e) =>
+                          setDesignerData({
+                            ...designerData,
+                            name: e.target.value,
+                          })
+                        }
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -980,7 +1398,12 @@ export default function AdminDashboard() {
                         required
                         placeholder="alice@example.com"
                         value={designerData.email}
-                        onChange={(e) => setDesignerData({ ...designerData, email: e.target.value })}
+                        onChange={(e) =>
+                          setDesignerData({
+                            ...designerData,
+                            email: e.target.value,
+                          })
+                        }
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -992,7 +1415,12 @@ export default function AdminDashboard() {
                         placeholder="••••••••"
                         minLength={6}
                         value={designerData.password}
-                        onChange={(e) => setDesignerData({ ...designerData, password: e.target.value })}
+                        onChange={(e) =>
+                          setDesignerData({
+                            ...designerData,
+                            password: e.target.value,
+                          })
+                        }
                       />
                     </div>
                     <Button

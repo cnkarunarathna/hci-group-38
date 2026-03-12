@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/mongodb";
 import Design from "@/models/Design";
-import { FurnitureItem } from "@/store/useStore";
+import type { DoorOpening, FurnitureItem, RoomNode } from "@/store/useStore";
 
 // Default item dimensions to allow recreation of Zustand state
 const ITEM_DEFAULTS: Record<
@@ -77,9 +77,51 @@ export async function GET(
       shading: design.roomConfig?.shading || "standard",
     };
 
+    const mappedRooms: RoomNode[] = (design.rooms || []).length
+      ? (design.rooms || []).map((room: any) => ({
+          id: room.id,
+          name: room.name || "Room",
+          x: room.x ?? 0,
+          y: room.y ?? 0,
+          width: room.width ?? mappedRoomConfig.width,
+          length: room.length ?? mappedRoomConfig.length,
+          shape: room.shape || "rectangular",
+          colorScheme: room.colorScheme || mappedRoomConfig.colorScheme,
+          wallColor: room.wallColor || mappedRoomConfig.wallColor,
+          shading: room.shading || mappedRoomConfig.shading,
+        }))
+      : [
+          {
+            id: "room-1",
+            name: "Room 1",
+            x: 0,
+            y: 0,
+            width: mappedRoomConfig.width,
+            length: mappedRoomConfig.length,
+            shape: mappedRoomConfig.shape,
+            colorScheme: mappedRoomConfig.colorScheme,
+            wallColor: mappedRoomConfig.wallColor,
+            shading: mappedRoomConfig.shading,
+          },
+        ];
+
+    const mappedDoors: DoorOpening[] = (design.doorOpenings || []).map(
+      (door: any) => ({
+        id: door.id,
+        roomAId: door.roomAId,
+        roomBId: door.roomBId,
+        orientation: door.orientation,
+        x: door.x,
+        y: door.y,
+        width: door.width,
+      }),
+    );
+
     return NextResponse.json({
       ...design,
       roomConfig: mappedRoomConfig,
+      rooms: mappedRooms,
+      doorOpenings: mappedDoors,
       furnitureLayout: mappedFurnitureLayout,
     });
   } catch (error) {
@@ -131,7 +173,35 @@ export async function PUT(
         shape: body.roomConfig.shape || "rectangular",
         color: body.roomConfig.colorScheme,
         wallColor: body.roomConfig.wallColor || "#f1f5f9",
+        shading: body.roomConfig.shading || "standard",
       };
+    }
+
+    if (body.rooms) {
+      updates.rooms = (body.rooms as RoomNode[]).map((room) => ({
+        id: room.id,
+        name: room.name,
+        x: room.x,
+        y: room.y,
+        width: room.width,
+        length: room.length,
+        shape: room.shape || "rectangular",
+        colorScheme: room.colorScheme,
+        wallColor: room.wallColor || "#f1f5f9",
+        shading: room.shading || "standard",
+      }));
+    }
+
+    if (body.doors) {
+      updates.doorOpenings = (body.doors as DoorOpening[]).map((door) => ({
+        id: door.id,
+        roomAId: door.roomAId,
+        roomBId: door.roomBId,
+        orientation: door.orientation,
+        x: door.x,
+        y: door.y,
+        width: door.width,
+      }));
     }
 
     if (body.furniture) {

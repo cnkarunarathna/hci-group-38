@@ -30,7 +30,8 @@ function EditorContent() {
   const designId = searchParams.get("id");
   const isJustSaved = React.useRef(false);
 
-  const { roomConfig, furnitureLayout, setRoomConfig } = useStore();
+  const { roomConfig, rooms, doorOpenings, furnitureLayout, setRoomConfig } =
+    useStore();
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isPublished, setIsPublished] = useState(false);
@@ -61,10 +62,28 @@ function EditorContent() {
             setIsPublished(data.isPublished || false);
             setRoomConfig(data.roomConfig);
             useStore.setState({
+              rooms: data.rooms?.length
+                ? data.rooms
+                : [
+                    {
+                      id: "room-1",
+                      name: "Room 1",
+                      x: 0,
+                      y: 0,
+                      width: data.roomConfig.width,
+                      length: data.roomConfig.length,
+                      shape: data.roomConfig.shape,
+                      colorScheme: data.roomConfig.colorScheme,
+                      wallColor: data.roomConfig.wallColor,
+                      shading: data.roomConfig.shading,
+                    },
+                  ],
+              doorOpenings: data.doorOpenings || [],
               furnitureLayout: data.furnitureLayout,
               history: [{ furnitureLayout: data.furnitureLayout }],
               historyIndex: 0,
               activeItem: null,
+              activeRoomId: data.rooms?.[0]?.id || "room-1",
             });
           }
         } catch (error) {
@@ -81,15 +100,32 @@ function EditorContent() {
       setRoomConfig({
         width: 500,
         length: 500,
+        shape: "rectangular",
         colorScheme: "#f1f5f9",
         wallColor: "#cbd5e1",
         shading: "standard",
       });
       useStore.setState({
+        rooms: [
+          {
+            id: "room-1",
+            name: "Room 1",
+            x: 0,
+            y: 0,
+            width: 500,
+            length: 500,
+            shape: "rectangular",
+            colorScheme: "#f1f5f9",
+            wallColor: "#cbd5e1",
+            shading: "standard",
+          },
+        ],
+        doorOpenings: [],
         furnitureLayout: [],
         history: [],
         historyIndex: -1,
         activeItem: null,
+        activeRoomId: "room-1",
       });
     }
   }, [designId, status, setRoomConfig]);
@@ -107,6 +143,8 @@ function EditorContent() {
         body: JSON.stringify({
           name: designName,
           roomConfig,
+          rooms,
+          doors: doorOpenings,
           furniture: furnitureLayout,
         }),
       });
@@ -142,7 +180,9 @@ function EditorContent() {
       });
       if (!res.ok) throw new Error("Failed to update publish status");
       setIsPublished(!isPublished);
-      toast.success(isPublished ? "Design unpublished." : "Design published to gallery!");
+      toast.success(
+        isPublished ? "Design unpublished." : "Design published to gallery!",
+      );
     } catch (error) {
       console.error(error);
       toast.error("Failed to update publish status.");
@@ -265,7 +305,7 @@ function EditorContent() {
       {/* Main Workspace */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Sidebar - Configuration */}
-        <aside className="w-80 flex-shrink-0 bg-slate-50 border-r border-slate-200 overflow-y-auto p-4 space-y-6">
+        <aside className="w-80 shrink-0 bg-slate-50 border-r border-slate-200 overflow-y-auto p-4 space-y-6">
           <RoomConfiguration />
           <PropertiesPanel />
         </aside>
@@ -299,7 +339,7 @@ function EditorContent() {
 
         {/* Right Sidebar - Model Browser */}
         {showBrowser && (
-          <aside className="w-72 flex-shrink-0 border-l border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
+          <aside className="w-72 shrink-0 border-l border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
             <div className="px-4 py-3 border-b border-slate-200 bg-white flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-blue-600" />
               <span className="text-sm font-semibold text-slate-700">
