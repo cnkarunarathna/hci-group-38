@@ -85,7 +85,7 @@ export default function GalleryDesignPage({
 
     setIsProcessing(true);
     const orderId = `ORD-${Date.now()}`;
-    const advanceAmount = (calculateTotal() * 0.1);
+    const advanceAmount = calculateTotal() * 0.1;
     const amount = advanceAmount.toFixed(2);
 
     try {
@@ -228,9 +228,11 @@ export default function GalleryDesignPage({
               </div>
 
               <div className="relative h-[400px] md:h-[500px] lg:h-[600px] rounded-2xl overflow-hidden bg-slate-900 shadow-2xl shadow-slate-900/20 ring-1 ring-zinc-200 dark:ring-zinc-800 group">
-                {design?.roomConfig && design?.furnitureLayout ? (
+                {design?.furnitureLayout ? (
                   <ReadOnlyVisualizer
                     roomConfig={design.roomConfig}
+                    rooms={design.rooms}
+                    doorOpenings={design.doorOpenings}
                     furnitureLayout={design.furnitureLayout}
                   />
                 ) : (

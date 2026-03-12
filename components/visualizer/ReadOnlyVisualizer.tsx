@@ -1,20 +1,57 @@
 import React, { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Environment, ContactShadows } from "@react-three/drei";
-import { RoomConfig, FurnitureItem } from "@/store/useStore";
+import {
+  RoomConfig,
+  FurnitureItem,
+  RoomNode,
+  DoorOpening,
+} from "@/store/useStore";
 import { ReadOnlyRoom3D } from "./ReadOnlyRoom3D";
 import { ReadOnlyFurniture3DItem } from "./ReadOnlyFurniture3DItem";
+import { getFloorPlanBounds } from "@/lib/floorplan";
 
 export const ReadOnlyVisualizer = ({
   roomConfig,
+  rooms,
+  doorOpenings,
   furnitureLayout,
   mini = false,
 }: {
-  roomConfig: RoomConfig;
+  roomConfig?: RoomConfig;
+  rooms?: RoomNode[];
+  doorOpenings?: DoorOpening[];
   furnitureLayout: FurnitureItem[];
   mini?: boolean;
 }) => {
-  const maxSize = Math.max(roomConfig.width, roomConfig.length);
+  // Support both single-room (legacy) and multi-room modes
+  const isMultiRoom = rooms && rooms.length > 0;
+  const effectiveRooms = isMultiRoom
+    ? rooms
+    : (roomConfig && [
+        {
+          id: "default-room",
+          name: "Room",
+          x: 0,
+          y: 0,
+          width: roomConfig.width || 500,
+          length: roomConfig.length || 500,
+          shape:
+            (roomConfig.shape as "l-shaped" | "rectangular") || "rectangular",
+          colorScheme: roomConfig.colorScheme || "#e2e8f0",
+          wallColor: roomConfig.wallColor || "#f1f5f9",
+          shading:
+            (roomConfig.shading as "standard" | "flat" | "wireframe") ||
+            "standard",
+        },
+      ]) ||
+      [];
+
+  const effectiveDoors = doorOpenings || [];
+  const bounds = getFloorPlanBounds(effectiveRooms);
+  const maxSize = Math.max(bounds.width, bounds.height);
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const centerY = (bounds.minY + bounds.maxY) / 2;
 
   return (
     <div
@@ -81,8 +118,11 @@ export const ReadOnlyVisualizer = ({
         />
 
         <Suspense fallback={null}>
-          <group position={[-roomConfig.width / 2, 0, -roomConfig.length / 2]}>
-            <ReadOnlyRoom3D roomConfig={roomConfig} />
+          <group position={[-centerX, 0, -centerY]}>
+            <ReadOnlyRoom3D
+              rooms={effectiveRooms}
+              doorOpenings={effectiveDoors}
+            />
             {furnitureLayout.map((item) => (
               <ReadOnlyFurniture3DItem key={item.id} item={item} />
             ))}
