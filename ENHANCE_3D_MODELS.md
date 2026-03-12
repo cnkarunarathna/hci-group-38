@@ -1,5 +1,9 @@
 # Enhance 3D Models — Refinement Approach
 
+> **Storage strategy (updated)**: Polyhaven GLTF models are uploaded to **AWS S3** (`hci-group-38` bucket, `ap-southeast-1`). No model files are committed to the repository. The existing `lib/s3.ts` client and AWS credentials in `.env.local` are reused.
+
+---
+
 ## 1. Current State Analysis
 
 ### What we have today
@@ -60,21 +64,40 @@ Overriding material with a plain hex colour destroys all three and renders a per
 
 ### Guiding principles
 
-- Models are **manually placed** in `/public/models/{slug}/` — no S3 upload, no admin dashboard flow.
-- Replace a **targeted subset** of the existing low-poly models with Polyhaven GLTF equivalents; low-poly models remain for categories where no Polyhaven alternative is added yet.
-- Each Polyhaven model has its own **unique baked textures** — no shared colour property.
+- Models are downloaded from Polyhaven, then **uploaded to the existing AWS S3 bucket** using a helper script — no files are committed to git or stored in `public/`.
+- Replace a **targeted subset** of the existing low-poly models with Polyhaven GLTF equivalents; low-poly GLBs remain for categories where no Polyhaven alternative is added yet.
+- Each Polyhaven model has its own **unique baked PBR textures** — no shared colour property.
 - Code changes are **additive and backward-compatible**: existing low-poly GLB models keep working exactly as before. The `textured` flag is the single toggle between the two code paths.
+- The `modelPath` stored in the DB is the **full S3 HTTPS URL** to the `.gltf` entry-point file. Three.js resolves `.bin` and `textures/*.jpg` automatically as relative paths from that base URL — so all files must live under the same S3 key prefix.
+
+### Why S3 instead of `public/`
+
+|                    | Local `public/models/`                     | AWS S3                      |
+| ------------------ | ------------------------------------------ | --------------------------- |
+| Repo size          | +50 MB per 7 models (binary assets in git) | Zero repo growth            |
+| Performance        | Served by Next.js dev server               | CDN-edge delivery           |
+| Scalability        | Limited by disk / Vercel bundle size       | Unlimited                   |
+| Team collaboration | Binary merge conflicts                     | Shared bucket, no conflicts |
+| Access control     | None                                       | IAM + bucket policy         |
 
 ### At a glance
 
 ```
-Download GLTF from polyhaven.com/models
+Download GLTF ZIP from polyhaven.com/models
         │
         ▼
-public/models/{slug}/{slug}.gltf + .bin + textures/
+Extract locally → run scripts/upload-polyhaven-model.ts {slug}
+        │  (uploads {slug}.gltf + {slug}.bin + textures/* to S3)
+        ▼
+S3 key structure:
+  models/{slug}/{slug}.gltf
+  models/{slug}/{slug}.bin
+  models/{slug}/textures/{slug}_diff_1k.jpg
+  models/{slug}/textures/{slug}_arm_1k.jpg
+  models/{slug}/textures/{slug}_nor_gl_1k.jpg
         │
         ▼
-Add DB entry with modelPath & textured: true  (seed.ts)
+Add DB entry: modelPath = "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/{slug}/{slug}.gltf", textured: true
         │
         ▼
 ModelBrowser reads modelPath from DB → passes to addFurniture()
@@ -85,18 +108,15 @@ Furniture3DItem sees textured: true → skips colour override → renders PBR
 
 ---
 
-## 4. File Structure for Polyhaven Models
+## 4. S3 Key Structure for Polyhaven Models
 
-Each downloaded GLTF pack extracts to a self-contained folder. Place it directly under `public/models/`:
+Each Polyhaven GLTF pack consists of a `.gltf` descriptor, a `.bin` binary buffer, and 3 texture JPEGs. All files are uploaded to the S3 bucket under a `models/{slug}/` prefix that mirrors what would have been the local folder layout. Three.js resolves the `.bin` and texture paths **relative to the `.gltf` URL**, so this structure is required.
 
 ```
-public/
+S3 bucket: hci-group-38  (ap-southeast-1)
 └── models/
-    ├── loungeSofa.glb          ← existing low-poly (unchanged)
-    ├── tableCoffee.glb         ← existing low-poly (unchanged)
-    │   ...
-    ├── sofa_03/                ← NEW: Polyhaven realistic sofa
-    │   ├── sofa_03.gltf
+    ├── sofa_03/
+    │   ├── sofa_03.gltf                        ← modelPath in DB
     │   ├── sofa_03.bin
     │   └── textures/
     │       ├── sofa_03_diff_1k.jpg
@@ -112,10 +132,17 @@ public/
     ├── coffee_table_02/
     ├── wooden_table_02/
     ├── office_chair_02/
-    └── round_rug_001/
+    ├── round_rug_001/
+    └── dresser/
 ```
 
-> **Texture resolution**: Use **1K** for performance in the browser. The GLTF file references textures with relative paths (`textures/sofa_03_diff_1k.jpg`) so as long as the folder structure is preserved the Three.js GLTF loader resolves them automatically from `/public`.
+Full URL pattern for `modelPath`:
+
+```
+https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/{slug}/{slug}.gltf
+```
+
+> **Texture resolution**: Use **1K** GLTF when downloading from Polyhaven. 1K textures are ~500 KB each — fast to load over the internet and sufficient for a room visualiser.
 
 ---
 
@@ -137,8 +164,8 @@ Browse **polyhaven.com/models** and filter by the _Furniture_ tag. Suggested sta
 >
 > 1. Go to `polyhaven.com/models/{slug}`
 > 2. Click **Download** → select format **GLTF** → resolution **1K**
-> 3. Extract the downloaded ZIP into `public/models/{slug}/`
-> 4. Confirm the folder contains `{slug}.gltf`, `{slug}.bin`, and a `textures/` sub-folder
+> 3. Extract the downloaded ZIP to any local folder (e.g. `~/Downloads/{slug}/`)
+> 4. Run `scripts/upload-polyhaven-model.ts {slug} ~/Downloads/{slug}` (see §6.7)
 
 ---
 
@@ -156,7 +183,7 @@ const FurnitureSchema = new mongoose.Schema(
     depth: { type: Number, required: true },
     height: { type: Number, required: true },
     isAvailable: { type: Boolean, default: true },
-    modelPath: { type: String }, // ← NEW: explicit GLTF path if not legacy .glb
+    modelPath: { type: String }, // ← NEW: full S3 HTTPS URL to .gltf
     textured: { type: Boolean, default: false }, // ← NEW: true = preserve PBR materials
   },
   { timestamps: true },
@@ -196,7 +223,7 @@ interface ModelEntry {
   depth: number;
   height: number;
   isAvailable: boolean;
-  modelPath?: string; // ← NEW
+  modelPath?: string; // ← NEW: full S3 URL when textured
   textured?: boolean; // ← NEW
 }
 
@@ -204,7 +231,7 @@ interface ModelEntry {
 const handleAdd = (m: ModelEntry) => {
   addFurniture({
     type: m.label,
-    modelPath: m.modelPath ?? `/models/${m.file}.glb`, // ← use DB path if set
+    modelPath: m.modelPath ?? `/models/${m.file}.glb`, // ← S3 URL when set, else legacy local
     x: 150,
     y: 150,
     rotation: 0,
@@ -253,8 +280,6 @@ useEffect(() => {
 ```
 
 ### 6.5 `components/visualizer/ReadOnlyFurniture3DItem.tsx` — Same treatment
-
-Apply the identical `item.textured` guard in the `React.useEffect` that currently unconditionally overrides all mesh materials.
 
 ```ts
 React.useEffect(() => {
@@ -309,18 +334,95 @@ Wrap the colour-picker field in a conditional so it only renders for non-texture
 }
 ```
 
-### 6.7 `scripts/seed.ts` — Add new schema fields and Polyhaven model entries
+### 6.7 `scripts/upload-polyhaven-model.ts` — NEW: upload a model folder to S3
 
-Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then append entries like:
+Create this script. Run it once per model after extracting the Polyhaven ZIP locally. It uploads every file in the extracted folder (`.gltf`, `.bin`, all textures) to S3 under `models/{slug}/`, then prints the URL to paste into `seed.ts`.
 
 ```ts
-// ─── Polyhaven realistic models ────────────────────────────────────────
+// scripts/upload-polyhaven-model.ts
+// Usage: npx ts-node -r tsconfig-paths/register scripts/upload-polyhaven-model.ts <slug> <local-folder>
+// Example: npx ts-node -r tsconfig-paths/register scripts/upload-polyhaven-model.ts sofa_03 ~/Downloads/sofa_03
+
+import fs from "fs";
+import path from "path";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
+import dotenv from "dotenv";
+dotenv.config({ path: ".env.local" });
+
+import { s3Client, S3_BUCKET_NAME } from "@/lib/s3";
+
+const MIME: Record<string, string> = {
+  ".gltf": "model/gltf+json",
+  ".bin": "application/octet-stream",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+};
+
+async function uploadDir(localDir: string, s3Prefix: string) {
+  const entries = fs.readdirSync(localDir, { withFileTypes: true });
+  for (const entry of entries) {
+    const localPath = path.join(localDir, entry.name);
+    const s3Key = `${s3Prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      await uploadDir(localPath, s3Key);
+    } else {
+      const ext = path.extname(entry.name).toLowerCase();
+      const contentType = MIME[ext] ?? "application/octet-stream";
+      const body = fs.readFileSync(localPath);
+      await s3Client.send(
+        new PutObjectCommand({
+          Bucket: S3_BUCKET_NAME,
+          Key: s3Key,
+          Body: body,
+          ContentType: contentType,
+        }),
+      );
+      console.log(`  ✓ uploaded s3://${S3_BUCKET_NAME}/${s3Key}`);
+    }
+  }
+}
+
+async function main() {
+  const [slug, localFolder] = process.argv.slice(2);
+  if (!slug || !localFolder) {
+    console.error("Usage: upload-polyhaven-model.ts <slug> <local-folder>");
+    process.exit(1);
+  }
+
+  const absFolder = path.resolve(localFolder);
+  if (!fs.existsSync(absFolder)) {
+    console.error(`Folder not found: ${absFolder}`);
+    process.exit(1);
+  }
+
+  console.log(`Uploading '${slug}' from ${absFolder} …`);
+  await uploadDir(absFolder, `models/${slug}`);
+
+  const gltfUrl = `https://${process.env.AWS_S3_BUCKET_URL}/models/${slug}/${slug}.gltf`;
+  console.log(`\nDone. modelPath to add to seed.ts:\n  "${gltfUrl}"`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
+```
+
+### 6.8 `scripts/seed.ts` — Add `modelPath` / `textured` to inline schema and Polyhaven entries
+
+Add `modelPath` and `textured` to the inline `FurnitureSchema`, then append:
+
+```ts
+// ─── Polyhaven realistic models (stored on S3) ──────────────────────────
+const S3 = "https://hci-group-38.s3.ap-southeast-1.amazonaws.com";
+
 {
   file: "sofa_03",
   label: "Fabric Sofa",
   category: "Sofas",
   width: 210, depth: 90, height: 85,
-  modelPath: "/models/sofa_03/sofa_03.gltf",
+  modelPath: `${S3}/models/sofa_03/sofa_03.gltf`,
   textured: true,
 },
 {
@@ -328,7 +430,7 @@ Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then 
   label: "Wooden Dining Chair",
   category: "Chairs",
   width: 45, depth: 50, height: 90,
-  modelPath: "/models/wooden_chair_02/wooden_chair_02.gltf",
+  modelPath: `${S3}/models/wooden_chair_02/wooden_chair_02.gltf`,
   textured: true,
 },
 {
@@ -336,7 +438,7 @@ Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then 
   label: "Oak Coffee Table",
   category: "Tables",
   width: 110, depth: 60, height: 45,
-  modelPath: "/models/coffee_table_02/coffee_table_02.gltf",
+  modelPath: `${S3}/models/coffee_table_02/coffee_table_02.gltf`,
   textured: true,
 },
 {
@@ -344,7 +446,7 @@ Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then 
   label: "Oak Dining Table",
   category: "Tables",
   width: 160, depth: 85, height: 75,
-  modelPath: "/models/wooden_table_02/wooden_table_02.gltf",
+  modelPath: `${S3}/models/wooden_table_02/wooden_table_02.gltf`,
   textured: true,
 },
 {
@@ -352,7 +454,7 @@ Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then 
   label: "Office Chair",
   category: "Chairs",
   width: 65, depth: 65, height: 115,
-  modelPath: "/models/office_chair_02/office_chair_02.gltf",
+  modelPath: `${S3}/models/office_chair_02/office_chair_02.gltf`,
   textured: true,
 },
 {
@@ -360,7 +462,7 @@ Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then 
   label: "Geometric Round Rug",
   category: "Rugs",
   width: 200, depth: 200, height: 2,
-  modelPath: "/models/round_rug_001/round_rug_001.gltf",
+  modelPath: `${S3}/models/round_rug_001/round_rug_001.gltf`,
   textured: true,
 },
 {
@@ -368,7 +470,7 @@ Add `modelPath` and `textured` to the inline `FurnitureSchema` in seed.ts, then 
   label: "Wooden Dresser",
   category: "Storage",
   width: 90, depth: 45, height: 120,
-  modelPath: "/models/dresser/dresser.gltf",
+  modelPath: `${S3}/models/dresser/dresser.gltf`,
   textured: true,
 },
 ```
@@ -403,7 +505,40 @@ The `Environment` component provides an HDR environment map that PBR roughness/m
 
 ## 9. Implementation Checklist
 
-### Phase 1 — Schema & code (no new assets needed)
+### Phase 1 — One-time S3 bucket configuration
+
+- [ ] In AWS Console → S3 → `hci-group-38` → **Permissions** → **Block public access**: turn off "Block all public access"
+- [ ] Add bucket policy to allow public `GetObject` on `models/*`:
+  ```json
+  {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "PublicReadModels",
+        "Effect": "Allow",
+        "Principal": "*",
+        "Action": "s3:GetObject",
+        "Resource": "arn:aws:s3:::hci-group-38/models/*"
+      }
+    ]
+  }
+  ```
+- [ ] Add CORS configuration so the browser can load textures from S3:
+  ```json
+  [
+    {
+      "AllowedHeaders": ["*"],
+      "AllowedMethods": ["GET"],
+      "AllowedOrigins": [
+        "http://localhost:3000",
+        "https://<your-production-domain>"
+      ],
+      "ExposeHeaders": []
+    }
+  ]
+  ```
+
+### Phase 2 — Schema & code (no new assets needed yet)
 
 - [ ] Add `modelPath` and `textured` fields to `models/Furniture.ts`
 - [ ] Add `textured?: boolean` to `FurnitureItem` in `store/useStore.ts`
@@ -412,34 +547,43 @@ The `Environment` component provides an HDR environment map that PBR roughness/m
 - [ ] Update `ReadOnlyFurniture3DItem.tsx` — same `textured` guard
 - [ ] Update `PropertiesPanel.tsx` — conditionally hide colour picker
 - [ ] Add `modelPath` / `textured` to inline schema in `scripts/seed.ts`
+- [ ] Create `scripts/upload-polyhaven-model.ts` (see §6.7)
 - [ ] Add `Environment` preset to `Room3D.tsx` / `ReadOnlyRoom3D.tsx` if not already present
 
-### Phase 2 — Download and place models
+### Phase 3 — Download and upload models to S3
 
-- [ ] Download each Polyhaven model as **GLTF at 1K**
-- [ ] Extract into `public/models/{slug}/` preserving the `textures/` sub-folder
-- [ ] Verify `{slug}.gltf`, `{slug}.bin`, and all texture files are present
+Repeat for each model in §5:
 
-### Phase 3 — Seed database
+- [ ] Download GLTF at **1K** from `polyhaven.com/models/{slug}`
+- [ ] Extract ZIP locally (e.g. `~/Downloads/{slug}/`)
+- [ ] Run: `npx ts-node -r tsconfig-paths/register scripts/upload-polyhaven-model.ts {slug} ~/Downloads/{slug}`
+- [ ] Confirm console output shows all files uploaded (`.gltf`, `.bin`, 3 × `.jpg`)
+- [ ] Verify the `.gltf` URL is publicly accessible in a browser
 
-- [ ] Add the Polyhaven entries to the `MODELS` array in `scripts/seed.ts`
+### Phase 4 — Seed database
+
+- [ ] Add the Polyhaven entries (with full S3 `modelPath`) to `MODELS` in `scripts/seed.ts`
 - [ ] Run `npx ts-node -r tsconfig-paths/register scripts/seed.ts` to upsert entries
 - [ ] Confirm new models appear in the ModelBrowser under their categories
 
-### Phase 4 — QA
+### Phase 5 — QA
 
-- [ ] Open a design in the editor, drag a Polyhaven model onto the canvas — confirm PBR textures are visible
-- [ ] Select the item — confirm emissive blue-tint highlight (not colour override)
-- [ ] Open the Properties Panel — confirm colour picker is hidden, info note is shown
-- [ ] Open a saved design in the marketplace read-only view — confirm textures render correctly
+- [ ] Open the editor, drag a Polyhaven model onto the canvas — confirm PBR textures visible
+- [ ] Select the item — confirm emissive blue-tint highlight (not flat colour override)
+- [ ] Open Properties Panel — confirm colour picker hidden, info note shown
+- [ ] Open a saved design in marketplace read-only view — confirm textures render
 - [ ] Confirm existing low-poly GLB models still accept colour overrides normally
+- [ ] Test on a slow connection — confirm textures load without crashing canvas
 
 ---
 
 ## 10. Important Notes
 
 - **License**: All Polyhaven assets are licensed under **CC0** (public domain). No attribution required.
-- **File sizes**: A 1K GLTF pack (GLTF + BIN + 3 JPG textures) is typically **3–8 MB** per model. With seven models that is ~50 MB added to the repository/`public/` folder — acceptable for a coursework project.
-- **No `.bin` inside the GLTF JSON**: When placing files, do not rename any files. The `.gltf` JSON references the `.bin` and texture files by exact relative path. Renaming breaks the loader.
-- **GLTF vs GLB**: Polyhaven distributes GLTF (separate files) not GLB (single binary). `useGLTF` from `@react-three/drei` handles both formats identically — no code change needed for the loader itself.
-- **Fallback**: If a Polyhaven model fails to load (missing `.bin` or texture), the existing fallback-aware loader hook already redirects to a legacy GLB — so the canvas never crashes.
+- **File sizes**: A 1K GLTF pack is typically **3–8 MB** per model. These are stored on S3, not in git — no repo bloat.
+- **Do not rename files**: The `.gltf` JSON references`.bin` and texture files by exact relative path. The upload script preserves all filenames. Renaming any file after upload breaks the Three.js loader.
+- **GLTF vs GLB**: Polyhaven distributes GLTF (separate files) not GLB (single binary). `useGLTF` from `@react-three/drei` handles both formats identically — no loader code change needed.
+- **CORS is mandatory**: Three.js fetches `.bin` and texture files directly from the browser using the GLTF base URL. Without the S3 CORS policy (§9 Phase 1), every texture fetch will be blocked by the browser with a CORS error.
+- **Public read is required**: The `modelPath` URL is loaded directly by Three.js in the browser — it cannot use signed URLs or server-proxied requests. The bucket policy must allow public `GetObject` for `models/*`.
+- **Existing upload API**: `app/api/furniture/upload/route.ts` currently only accepts `.glb` and is used by the admin dashboard for the old low-poly workflow. It does not need to change — Polyhaven models are uploaded via the `scripts/upload-polyhaven-model.ts` script, not the admin dashboard.
+- **Fallback**: If a Polyhaven model fails to load (e.g. missing `.bin` or a CORS error), the existing fallback-aware loader hook redirects to a legacy GLB — so the canvas never crashes.
