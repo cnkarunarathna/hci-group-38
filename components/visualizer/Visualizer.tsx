@@ -1,17 +1,19 @@
-'use client';
+"use client";
 
-import React, { Suspense, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Environment, ContactShadows } from '@react-three/drei';
-import { useStore } from '@/store/useStore';
-import { Room3D } from './Room3D';
-import { Furniture3DItem } from './Furniture3DItem';
+import React, { Suspense, useRef } from "react";
+import { Canvas } from "@react-three/fiber";
+import { Move, RotateCw, ZoomIn } from "lucide-react";
+import { OrbitControls, Environment, ContactShadows } from "@react-three/drei";
+import { useStore } from "@/store/useStore";
+import { Room3D } from "./Room3D";
+import { Furniture3DItem } from "./Furniture3DItem";
+import { getFloorPlanBounds } from "@/lib/floorplan";
 
 // Global shared ref to disable orbit controls during drag
 export const orbitControlsRef = { current: null as any };
 
 export const Visualizer = () => {
-  const { furnitureLayout, roomConfig, setActiveItem } = useStore();
+  const { furnitureLayout, rooms, setActiveItem } = useStore();
   const localOrbitRef = useRef<any>(null);
 
   // Expose to window so Furniture3DItem can disable/enable during drag
@@ -19,12 +21,26 @@ export const Visualizer = () => {
     orbitControlsRef.current = localOrbitRef.current;
   });
 
-  const maxSize = Math.max(roomConfig.width, roomConfig.length);
+  const bounds = getFloorPlanBounds(rooms);
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const centerY = (bounds.minY + bounds.maxY) / 2;
+  const maxSize = Math.max(bounds.width, bounds.height);
 
   return (
     <div className="w-full h-full bg-slate-900 overflow-hidden relative shadow-inner flex flex-col">
-      <div className="absolute top-4 left-4 bg-white/10 text-white/90 px-3 py-1 rounded-full text-xs font-mono backdrop-blur-md pointer-events-none z-10 border border-white/20">
-        3D Preview — Drag: Move | Shift+Drag: Rotate | Scroll: Zoom
+      <div className="absolute top-4 left-4 z-10 flex items-center gap-2 pointer-events-none flex-wrap">
+        <span className="bg-white/15 text-white/90 text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/20 backdrop-blur-md tracking-wide">
+          3D Preview
+        </span>
+        <span className="bg-white/10 text-white/70 text-[10px] px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-md flex items-center gap-1.5">
+          <Move className="w-3 h-3" /> Drag to move
+        </span>
+        <span className="bg-white/10 text-white/70 text-[10px] px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-md flex items-center gap-1.5">
+          <RotateCw className="w-3 h-3" /> Handle to rotate
+        </span>
+        <span className="bg-white/10 text-white/70 text-[10px] px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-md flex items-center gap-1.5">
+          <ZoomIn className="w-3 h-3" /> Scroll to zoom
+        </span>
       </div>
 
       <Canvas
@@ -33,15 +49,15 @@ export const Visualizer = () => {
           position: [0, maxSize * 1.5, maxSize * 1.5],
           fov: 50,
           near: 1,
-          far: 5000
+          far: 5000,
         }}
         gl={{
           antialias: true,
-          logarithmicDepthBuffer: true
+          logarithmicDepthBuffer: true,
         }}
         onPointerMissed={() => setActiveItem(null)}
       >
-        <color attach="background" args={['#0f172a']} />
+        <color attach="background" args={["#0f172a"]} />
 
         {/* Better Lighting Setup */}
         <ambientLight intensity={0.6} />
@@ -62,10 +78,14 @@ export const Visualizer = () => {
         />
 
         <Suspense fallback={null}>
-          <group position={[-roomConfig.width / 2, 0, -roomConfig.length / 2]}>
+          <group position={[-centerX, 0, -centerY]}>
             <Room3D />
             {furnitureLayout.map((item) => (
-              <Furniture3DItem key={item.id} item={item} orbitRef={localOrbitRef} />
+              <Furniture3DItem
+                key={item.id}
+                item={item}
+                orbitRef={localOrbitRef}
+              />
             ))}
           </group>
 

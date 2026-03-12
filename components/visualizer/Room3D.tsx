@@ -1,241 +1,380 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
-import { useStore } from "@/store/useStore";
-import { useFrame } from "@react-three/fiber";
+import React, { useMemo } from "react";
+import { useStore, DoorOpening, RoomNode, ShadingType } from "@/store/useStore";
 import * as THREE from "three";
 
-const AutoHidingWall = ({
-  position,
-  args,
-  material,
-  hideCondition,
-}: {
-  position: [number, number, number];
-  args: [number, number, number];
-  material: THREE.Material;
-  hideCondition: (camPos: THREE.Vector3) => boolean;
-}) => {
-  const meshRef = useRef<THREE.Mesh>(null!);
+const WALL_HEIGHT = 250;
+const WALL_THICKNESS = 10;
+const MIN_SEGMENT_LENGTH = 20;
 
-  useFrame((state) => {
-    if (meshRef.current) {
-      meshRef.current.visible = !hideCondition(state.camera.position);
+type AxisInterval = { start: number; end: number };
+
+function subtractIntervals(
+  base: AxisInterval,
+  cuts: AxisInterval[],
+): AxisInterval[] {
+  const normalizedCuts = cuts
+    .map((cut) => ({
+      start: Math.max(base.start, cut.start),
+      end: Math.min(base.end, cut.end),
+    }))
+    .filter((cut) => cut.end - cut.start > 0)
+    .sort((a, b) => a.start - b.start);
+
+  const segments: AxisInterval[] = [];
+  let cursor = base.start;
+
+  for (const cut of normalizedCuts) {
+    if (cut.start > cursor) {
+      segments.push({ start: cursor, end: cut.start });
     }
-  });
+    cursor = Math.max(cursor, cut.end);
+  }
 
-  return (
-    <mesh
-      ref={meshRef}
-      position={position}
-      castShadow={false}
-      receiveShadow={false}
-    >
-      <boxGeometry args={args} />
-      <primitive object={material} attach="material" />
-    </mesh>
+  if (cursor < base.end) {
+    segments.push({ start: cursor, end: base.end });
+  }
+
+  return segments.filter(
+    (segment) => segment.end - segment.start >= MIN_SEGMENT_LENGTH,
   );
-};
+}
+
+function overlapInterval(
+  aStart: number,
+  aEnd: number,
+  bStart: number,
+  bEnd: number,
+): AxisInterval | null {
+  const start = Math.max(aStart, bStart);
+  const end = Math.min(aEnd, bEnd);
+  if (end <= start) return null;
+  return { start, end };
+}
+
+function getFloorShape(room: RoomNode) {
+  const shape = new THREE.Shape();
+  if (room.shape === "l-shaped") {
+    shape.moveTo(0, room.length);
+    shape.lineTo(room.width, room.length);
+    shape.lineTo(room.width, room.length / 2);
+    shape.lineTo(room.width / 2, room.length / 2);
+    shape.lineTo(room.width / 2, 0);
+    shape.lineTo(0, 0);
+    shape.closePath();
+    return shape;
+  }
+
+  shape.moveTo(0, 0);
+  shape.lineTo(room.width, 0);
+  shape.lineTo(room.width, room.length);
+  shape.lineTo(0, room.length);
+  shape.closePath();
+  return shape;
+}
+
+function getSharedDoor(
+  doors: DoorOpening[],
+  roomAId: string,
+  roomBId: string,
+): DoorOpening | null {
+  return (
+    doors.find(
+      (door) =>
+        (door.roomAId === roomAId && door.roomBId === roomBId) ||
+        (door.roomAId === roomBId && door.roomBId === roomAId),
+    ) ?? null
+  );
+}
+
+function createWallMaterial(color: string, shading: ShadingType) {
+  if (shading === "flat") {
+    return new THREE.MeshBasicMaterial({ color });
+  }
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: 1,
+    metalness: 0,
+    wireframe: shading === "wireframe",
+  });
+}
+
+function createFloorMaterial(color: string, shading: ShadingType) {
+  if (shading === "flat") {
+    return new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  }
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: 1,
+    metalness: 0,
+    wireframe: shading === "wireframe",
+    side: THREE.DoubleSide,
+  });
+}
+
+function wallOwner(roomAId: string, roomBId: string) {
+  return roomAId < roomBId;
+}
 
 export const Room3D = () => {
-  const { roomConfig } = useStore();
+  const { rooms, doorOpenings } = useStore();
 
-  const wallHeight = 250;
-  const wallThickness = 10;
-  const w = roomConfig.width;
-  const l = roomConfig.length;
-
-  // ✅ Stable floor material
-  const floorMaterial = useMemo(() => {
-    if (roomConfig.shading === "flat") {
-      return new THREE.MeshBasicMaterial({
-        color: roomConfig.colorScheme,
-        side: THREE.DoubleSide,
-      });
+  const roomMap = useMemo(() => {
+    const map = new Map<string, RoomNode>();
+    for (const room of rooms) {
+      map.set(room.id, room);
     }
-    return new THREE.MeshStandardMaterial({
-      color: roomConfig.colorScheme,
-      roughness: 1,
-      metalness: 0,
-      wireframe: roomConfig.shading === "wireframe",
-      side: THREE.DoubleSide,
-    });
-  }, [roomConfig.colorScheme, roomConfig.shading]);
+    return map;
+  }, [rooms]);
 
-  // ✅ Clean wall material (NO transparency, NO DoubleSide)
-  const wallMaterial = useMemo(() => {
-    if (roomConfig.shading === "flat") {
-      return new THREE.MeshBasicMaterial({ color: roomConfig.wallColor });
+  const wallSegments = useMemo(() => {
+    const segments: Array<{
+      id: string;
+      orientation: "horizontal" | "vertical";
+      centerX: number;
+      centerZ: number;
+      length: number;
+      color: string;
+      shading: ShadingType;
+    }> = [];
+
+    for (const room of rooms) {
+      const horizontalWalls = [
+        {
+          key: "top",
+          y: room.y,
+          interval: { start: room.x, end: room.x + room.width },
+        },
+        {
+          key: "bottom",
+          y: room.y + room.length,
+          interval: { start: room.x, end: room.x + room.width },
+        },
+      ] as const;
+      const verticalWalls = [
+        {
+          key: "left",
+          x: room.x,
+          interval: { start: room.y, end: room.y + room.length },
+        },
+        {
+          key: "right",
+          x: room.x + room.width,
+          interval: { start: room.y, end: room.y + room.length },
+        },
+      ] as const;
+
+      for (const wall of horizontalWalls) {
+        const overlappingCuts: AxisInterval[] = [];
+
+        for (const other of rooms) {
+          if (other.id === room.id) continue;
+
+          const touching =
+            (wall.key === "top" && other.y + other.length === wall.y) ||
+            (wall.key === "bottom" && other.y === wall.y);
+          if (!touching) continue;
+
+          const overlap = overlapInterval(
+            wall.interval.start,
+            wall.interval.end,
+            other.x,
+            other.x + other.width,
+          );
+          if (!overlap) continue;
+
+          overlappingCuts.push(overlap);
+
+          if (!wallOwner(room.id, other.id)) continue;
+
+          const door = getSharedDoor(doorOpenings, room.id, other.id);
+          const doorCut =
+            door && door.orientation === "horizontal"
+              ? overlapInterval(
+                  overlap.start,
+                  overlap.end,
+                  door.x - door.width / 2,
+                  door.x + door.width / 2,
+                )
+              : null;
+
+          const segmentsAlongWall = subtractIntervals(
+            overlap,
+            doorCut ? [doorCut] : [],
+          );
+          for (const segment of segmentsAlongWall) {
+            segments.push({
+              id: `${room.id}-${other.id}-${wall.key}-${segment.start}-${segment.end}`,
+              orientation: "horizontal",
+              centerX: (segment.start + segment.end) / 2,
+              centerZ: wall.y,
+              length: segment.end - segment.start,
+              color: room.wallColor,
+              shading: room.shading,
+            });
+          }
+        }
+
+        const exposedSegments = subtractIntervals(
+          wall.interval,
+          overlappingCuts,
+        );
+        for (const segment of exposedSegments) {
+          segments.push({
+            id: `${room.id}-outer-${wall.key}-${segment.start}-${segment.end}`,
+            orientation: "horizontal",
+            centerX: (segment.start + segment.end) / 2,
+            centerZ: wall.y,
+            length: segment.end - segment.start,
+            color: room.wallColor,
+            shading: room.shading,
+          });
+        }
+      }
+
+      for (const wall of verticalWalls) {
+        const overlappingCuts: AxisInterval[] = [];
+
+        for (const other of rooms) {
+          if (other.id === room.id) continue;
+
+          const touching =
+            (wall.key === "left" && other.x + other.width === wall.x) ||
+            (wall.key === "right" && other.x === wall.x);
+          if (!touching) continue;
+
+          const overlap = overlapInterval(
+            wall.interval.start,
+            wall.interval.end,
+            other.y,
+            other.y + other.length,
+          );
+          if (!overlap) continue;
+
+          overlappingCuts.push(overlap);
+
+          if (!wallOwner(room.id, other.id)) continue;
+
+          const door = getSharedDoor(doorOpenings, room.id, other.id);
+          const doorCut =
+            door && door.orientation === "vertical"
+              ? overlapInterval(
+                  overlap.start,
+                  overlap.end,
+                  door.y - door.width / 2,
+                  door.y + door.width / 2,
+                )
+              : null;
+
+          const segmentsAlongWall = subtractIntervals(
+            overlap,
+            doorCut ? [doorCut] : [],
+          );
+          for (const segment of segmentsAlongWall) {
+            segments.push({
+              id: `${room.id}-${other.id}-${wall.key}-${segment.start}-${segment.end}`,
+              orientation: "vertical",
+              centerX: wall.x,
+              centerZ: (segment.start + segment.end) / 2,
+              length: segment.end - segment.start,
+              color: room.wallColor,
+              shading: room.shading,
+            });
+          }
+        }
+
+        const exposedSegments = subtractIntervals(
+          wall.interval,
+          overlappingCuts,
+        );
+        for (const segment of exposedSegments) {
+          segments.push({
+            id: `${room.id}-outer-${wall.key}-${segment.start}-${segment.end}`,
+            orientation: "vertical",
+            centerX: wall.x,
+            centerZ: (segment.start + segment.end) / 2,
+            length: segment.end - segment.start,
+            color: room.wallColor,
+            shading: room.shading,
+          });
+        }
+      }
     }
-    return new THREE.MeshStandardMaterial({
-      color: roomConfig.wallColor,
-      roughness: 1,
-      metalness: 0,
-      wireframe: roomConfig.shading === "wireframe",
-    });
-  }, [roomConfig.wallColor, roomConfig.shading]);
+
+    return segments;
+  }, [rooms, doorOpenings]);
 
   return (
     <group>
-      {/* ================= FLOOR ================= */}
-      <mesh
-        receiveShadow
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={
-          roomConfig.shape === "l-shaped"
-            ? [w / 2, 0, l / 2] // The origin of the ExtrudeGeometry needs to be aligned
-            : [w / 2, 0, l / 2]
-        }
-      >
-        {roomConfig.shape === "l-shaped" ? (
-          <shapeGeometry
-            args={[
-              useMemo(() => {
-                const shape = new THREE.Shape();
-                // We draw the shape out relative to its center, so it lines up with [w/2, 0, l/2]
-                shape.moveTo(-w / 2, l / 2); // Bottom left (0, l)
-                shape.lineTo(w / 2, l / 2); // Bottom right (w, l)
-                shape.lineTo(w / 2, 0); // Inner corner right (w, l/2)
-                shape.lineTo(0, 0); // Inner corner left (w/2, l/2)
-                shape.lineTo(0, -l / 2); // Top right inner (w/2, 0)
-                shape.lineTo(-w / 2, -l / 2); // Top left (0, 0)
-                shape.closePath();
-                return shape;
-              }, [w, l]),
-            ]}
-          />
-        ) : (
-          <planeGeometry args={[w, l]} />
-        )}
-        <primitive object={floorMaterial} attach="material" />
-      </mesh>
+      {rooms.map((room) => {
+        const floorMaterial = createFloorMaterial(
+          room.colorScheme,
+          room.shading,
+        );
+        const floorShape = getFloorShape(room);
 
-      {/* ================= WALLS ================= */}
+        return (
+          <mesh
+            key={`floor-${room.id}`}
+            receiveShadow
+            rotation={[Math.PI / 2, 0, 0]}
+            position={[room.x, 0, room.y]}
+          >
+            <shapeGeometry args={[floorShape]} />
+            <primitive object={floorMaterial} attach="material" />
+          </mesh>
+        );
+      })}
 
-      {roomConfig.shape === "l-shaped" ? (
-        <>
-          {/* L-Shape Walls */}
-          {/* Back Wall (Bottom edge in 2D) */}
-          <AutoHidingWall
-            position={[w / 2, wallHeight / 2, l]}
-            args={[w, wallHeight, wallThickness]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.z > 0}
-          />
-          {/* Left Wall */}
-          <AutoHidingWall
-            position={[0, wallHeight / 2, l / 2]}
-            args={[wallThickness, wallHeight, l]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.x < 0}
-          />
-          {/* Top Left Wall (Half width) */}
-          <AutoHidingWall
-            position={[w / 4, wallHeight / 2, 0]}
-            args={[w / 2, wallHeight, wallThickness]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.z < 0}
-          />
-          {/* Inner vertical wall (Half length) */}
-          <AutoHidingWall
-            position={[w / 2, wallHeight / 2, l / 4]}
-            args={[wallThickness, wallHeight, l / 2]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.x > 0}
-          />
-          {/* Inner horizontal wall (Half width) */}
-          <AutoHidingWall
-            position={[w * 0.75, wallHeight / 2, l / 2]}
-            args={[w / 2, wallHeight, wallThickness]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.z < 0}
-          />
-          {/* Bottom Right vertical wall (Half length) */}
-          <AutoHidingWall
-            position={[w, wallHeight / 2, l * 0.75]}
-            args={[wallThickness, wallHeight, l / 2]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.x > 0}
-          />
-        </>
-      ) : (
-        <>
-          {/* Rectangular / Square Walls */}
-          {/* Back Wall */}
-          <AutoHidingWall
-            position={[w / 2, wallHeight / 2, l]}
-            args={[w, wallHeight, wallThickness]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.z > 0}
-          />
-          {/* Front Wall */}
-          <AutoHidingWall
-            position={[w / 2, wallHeight / 2, 0]}
-            args={[w, wallHeight, wallThickness]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.z < 0}
-          />
-          {/* Left Wall */}
-          <AutoHidingWall
-            position={[0, wallHeight / 2, l / 2]}
-            args={[wallThickness, wallHeight, l]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.x < 0}
-          />
-          {/* Right Wall */}
-          <AutoHidingWall
-            position={[w, wallHeight / 2, l / 2]}
-            args={[wallThickness, wallHeight, l]}
-            material={wallMaterial}
-            hideCondition={(camPos) => camPos.x > 0}
-          />
-        </>
-      )}
+      {wallSegments.map((segment) => {
+        const wallMaterial = createWallMaterial(segment.color, segment.shading);
 
-      {/* ================= GRID (Z-FIGHT FIXED) ================= */}
-      {/* 
-        The built-in gridHelper only creates square grids centered at 0,0,0.
-        To make a rectangular grid that fits exactly over our floor, we need to create
-        a custom grid using LineSegments or adjust the texture. We can use a custom material on a plane
-        to render a perfect grid. 
-      */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[w / 2, 1, l / 2]}>
-        {roomConfig.shape === "l-shaped" ? (
-          <shapeGeometry
-            args={[
-              useMemo(() => {
-                const shape = new THREE.Shape();
-                shape.moveTo(-w / 2, l / 2); // TL
-                shape.lineTo(0, l / 2); // TM
-                shape.lineTo(0, 0); // Center
-                shape.lineTo(w / 2, 0); // MR
-                shape.lineTo(w / 2, -l / 2); // BR
-                shape.lineTo(-w / 2, -l / 2); // BL
-                shape.closePath();
-                return shape;
-              }, [w, l]),
-            ]}
-          />
-        ) : (
-          <planeGeometry args={[w, l]} />
-        )}
-        <meshBasicMaterial
-          color="#aaaaaa"
-          transparent
-          opacity={0.3}
-          wireframe={false}
-          side={THREE.DoubleSide}
-          map={new THREE.TextureLoader().load(
-            'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"><rect width="50" height="50" fill="none" stroke="%23ffffff" stroke-width="1"/></svg>',
-            (texture) => {
-              texture.wrapS = THREE.RepeatWrapping;
-              texture.wrapT = THREE.RepeatWrapping;
-              texture.repeat.set(w / 50, l / 50); // 50cm grid size
-              texture.needsUpdate = true;
-            },
-          )}
-        />
-      </mesh>
+        return (
+          <mesh
+            key={segment.id}
+            position={[segment.centerX, WALL_HEIGHT / 2, segment.centerZ]}
+            castShadow={false}
+            receiveShadow={false}
+          >
+            <boxGeometry
+              args={
+                segment.orientation === "horizontal"
+                  ? [segment.length, WALL_HEIGHT, WALL_THICKNESS]
+                  : [WALL_THICKNESS, WALL_HEIGHT, segment.length]
+              }
+            />
+            <primitive object={wallMaterial} attach="material" />
+          </mesh>
+        );
+      })}
+
+      {doorOpenings.map((door) => {
+        const roomA = roomMap.get(door.roomAId);
+        if (!roomA) return null;
+
+        return (
+          <mesh
+            key={`door-${door.id}`}
+            position={[door.x, 2, door.y]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <planeGeometry
+              args={
+                door.orientation === "horizontal"
+                  ? [door.width, WALL_THICKNESS]
+                  : [WALL_THICKNESS, door.width]
+              }
+            />
+            <meshBasicMaterial
+              color="#f59e0b"
+              opacity={0.65}
+              transparent
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        );
+      })}
     </group>
   );
 };

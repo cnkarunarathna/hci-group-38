@@ -14,6 +14,13 @@ export const Toolbar = () => {
     history,
     furnitureLayout,
     updateFurniture,
+    activeItem,
+    activeRoomId,
+    rooms,
+    removeFurniture,
+    removeRoom,
+    setActiveItem,
+    setActiveRoom,
   } = useStore();
   const globalColorRef = useRef<HTMLInputElement>(null);
 
@@ -39,12 +46,33 @@ export const Toolbar = () => {
       ) {
         e.preventDefault();
         redo();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        // Delete selected furniture first; fall back to deleting the active room
+        if (activeItem) {
+          e.preventDefault();
+          removeFurniture(activeItem);
+          setActiveItem(null);
+        } else if (activeRoomId && rooms.length > 1) {
+          e.preventDefault();
+          removeRoom(activeRoomId);
+          setActiveRoom(rooms.find((r) => r.id !== activeRoomId)?.id ?? null);
+        }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [undo, redo]);
+  }, [
+    undo,
+    redo,
+    activeItem,
+    activeRoomId,
+    rooms,
+    removeFurniture,
+    removeRoom,
+    setActiveItem,
+    setActiveRoom,
+  ]);
 
   const handleApplyColorToAll = (color: string) => {
     if (furnitureLayout.length === 0) {

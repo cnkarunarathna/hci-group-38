@@ -17,7 +17,37 @@ const DesignSchema = new mongoose.Schema(
       shape: { type: String, default: "rectangle" },
       color: { type: String, default: "#ffffff" },
       wallColor: { type: String, default: "#f1f5f9" },
+      shading: { type: String, default: "standard" },
     },
+    rooms: [
+      {
+        id: { type: String, required: true },
+        name: { type: String, required: true },
+        x: { type: Number, required: true },
+        y: { type: Number, required: true },
+        width: { type: Number, required: true },
+        length: { type: Number, required: true },
+        shape: { type: String, default: "rectangular" },
+        colorScheme: { type: String, default: "#ffffff" },
+        wallColor: { type: String, default: "#f1f5f9" },
+        shading: { type: String, default: "standard" },
+      },
+    ],
+    doorOpenings: [
+      {
+        id: { type: String, required: true },
+        roomAId: { type: String, required: true },
+        roomBId: { type: String, required: true },
+        orientation: {
+          type: String,
+          enum: ["vertical", "horizontal"],
+          required: true,
+        },
+        x: { type: Number, required: true },
+        y: { type: Number, required: true },
+        width: { type: Number, required: true },
+      },
+    ],
     furnitureLayout: [
       {
         id: String,
