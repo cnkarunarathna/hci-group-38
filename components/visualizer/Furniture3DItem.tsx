@@ -11,6 +11,7 @@ import { FurnitureItem, useStore } from "@/store/useStore";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useThree, useFrame } from "@react-three/fiber";
+import { toProxiedUrl } from "@/utils";
 
 // Pre-load common models so they are ready instantly
 useGLTF.preload("/models/chairModernCushion.glb");
@@ -56,7 +57,7 @@ export const Furniture3DItem = ({
   const rotateStartX = useRef(0);
   const rotateStartAngle = useRef(0);
 
-  const modelPath = item.modelPath ?? getModelForType(item.type);
+  const modelPath = toProxiedUrl(item.modelPath ?? getModelForType(item.type));
   const { scene } = useGLTF(modelPath);
 
   const clonedScene = useMemo(() => scene.clone(), [scene]);
@@ -90,7 +91,37 @@ export const Furniture3DItem = ({
     };
   }, [item.color, item.shading]);
 
+  // Clone materials once per scene load so each canvas instance has its own
+  // material objects — prevents cross-instance emissive/tint mutations.
   useEffect(() => {
+    if (!item.textured) return;
+    clonedScene.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.material = (child.material as THREE.Material).clone();
+      }
+    });
+  }, [clonedScene, item.textured]);
+
+  // Apply per-instance material properties (tint colour + selection highlight).
+  useEffect(() => {
+    if (item.textured) {
+      // Preserve baked PBR textures; apply user tint via material.color multiplier.
+      // White (#ffffff) = neutral (original texture colours unchanged).
+      clonedScene.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          const mat = child.material as THREE.MeshStandardMaterial;
+          if (mat?.isMeshStandardMaterial) {
+            mat.color.set(item.color || "#ffffff");
+            mat.emissive.set(isActive ? "#1d4ed8" : "#000000");
+            mat.emissiveIntensity = isActive ? 0.12 : 0;
+          }
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      return;
+    }
+    // Legacy: apply flat colour override for low-poly models
     clonedScene.traverse((child) => {
       if (child instanceof THREE.Mesh) {
         child.material = isActive ? activeMaterial : material;
@@ -98,7 +129,80 @@ export const Furniture3DItem = ({
         child.receiveShadow = true;
       }
     });
-  }, [clonedScene, isActive, material, activeMaterial]);
+  }, [
+    clonedScene,
+    isActive,
+    material,
+    activeMaterial,
+    item.textured,
+    item.color,
+  ]);
+
+  // Load and apply override textures when the user clicks a preset in the Properties Panel.
+  // Each override URL replaces the corresponding PBR slot on all mesh materials.
+  useEffect(() => {
+    if (!item.textured || !item.overrideTextures) return;
+    const { diffuse, normal, arm } = item.overrideTextures;
+    if (!diffuse && !normal && !arm) return;
+
+    const loader = new THREE.TextureLoader();
+    let cancelled = false;
+
+    function applyTexture(
+      url: string,
+      assign: (mat: THREE.MeshStandardMaterial, tex: THREE.Texture) => void,
+      colorSpace: THREE.ColorSpace = THREE.LinearSRGBColorSpace,
+    ) {
+      loader.load(url, (tex) => {
+        if (cancelled) {
+          tex.dispose();
+          return;
+        }
+        tex.flipY = false; // GLTF convention
+        tex.colorSpace = colorSpace;
+        // GLTF default wrap is REPEAT — match it so tileable textures render correctly.
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        clonedScene.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            const mat = child.material as THREE.MeshStandardMaterial;
+            if (mat?.isMeshStandardMaterial) {
+              assign(mat, tex);
+              mat.needsUpdate = true;
+            }
+          }
+        });
+      });
+    }
+
+    if (diffuse) {
+      applyTexture(
+        diffuse,
+        (mat, tex) => {
+          mat.map = tex;
+        },
+        THREE.SRGBColorSpace,
+      );
+    }
+    if (normal) {
+      applyTexture(normal, (mat, tex) => {
+        mat.normalMap = tex;
+      });
+    }
+    if (arm) {
+      applyTexture(arm, (mat, tex) => {
+        mat.aoMap = tex;
+        mat.roughnessMap = tex;
+        mat.metalnessMap = tex;
+      });
+    }
+
+    return () => {
+      // Cancel in-flight loads but do NOT dispose textures that are already
+      // applied to materials — disposing them would cause a black flash.
+      cancelled = true;
+    };
+  }, [clonedScene, item.textured, item.overrideTextures]);
 
   const w = item.width * item.scale;
   const d = item.depth * item.scale;

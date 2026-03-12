@@ -13,6 +13,8 @@ interface ModelEntry {
   depth: number;
   height: number;
   isAvailable: boolean;
+  modelPath?: string; // full S3 URL when textured
+  textured?: boolean;
 }
 
 const CATEGORY_ORDER = [
@@ -87,22 +89,34 @@ export const ModelBrowser = () => {
       ...CATEGORY_ORDER.filter((c) => map[c]),
       ...Object.keys(map).filter((c) => !CATEGORY_ORDER.includes(c)),
     ];
-    return keys.map((cat) => ({ cat, items: map[cat] }));
+    return keys.map((cat) => ({
+      cat,
+      items: map[cat].sort((a, b) => {
+        // Polyhaven PBR models first, then alphabetical
+        if (a.textured && !b.textured) return -1;
+        if (!a.textured && b.textured) return 1;
+        return a.label.localeCompare(b.label);
+      }),
+    }));
   }, [filtered]);
 
   const handleAdd = (m: ModelEntry) => {
     addFurniture({
       type: m.label,
-      modelPath: `/models/${m.file}.glb`,
+      modelPath: m.modelPath ?? `/models/${m.file}.glb`,
       x: 150,
       y: 150,
       rotation: 0,
       scale: 1,
-      color: CATEGORY_COLORS[m.category] ?? "#64748b",
+      // Textured models use colour as a tint multiplier; white = no tint (original textures).
+      color: m.textured
+        ? "#ffffff"
+        : (CATEGORY_COLORS[m.category] ?? "#64748b"),
       width: m.width,
       depth: m.depth,
       height: m.height,
       shading: "standard",
+      textured: m.textured ?? false,
     });
   };
 
@@ -142,7 +156,9 @@ export const ModelBrowser = () => {
                 <div className="flex items-center gap-2 px-1 mb-1.5">
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: CATEGORY_COLORS[cat] ?? "#64748b" }}
+                    style={{
+                      backgroundColor: CATEGORY_COLORS[cat] ?? "#64748b",
+                    }}
                   />
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                     {cat}
@@ -159,18 +175,24 @@ export const ModelBrowser = () => {
                       key={m.file}
                       className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 hover:shadow-sm transition-all group"
                     >
-                      {/* Color dot + name */}
+                      {/* Color dot + name + PBR badge */}
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0"
                           style={{
-                            backgroundColor:
-                              CATEGORY_COLORS[m.category] ?? "#64748b",
+                            backgroundColor: m.textured
+                              ? "#7c3aed"
+                              : (CATEGORY_COLORS[m.category] ?? "#64748b"),
                           }}
                         />
                         <span className="text-sm text-slate-700 truncate">
                           {m.label}
                         </span>
+                        {m.textured && (
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-violet-100 text-violet-600 border border-violet-200">
+                            PBR
+                          </span>
+                        )}
                       </div>
 
                       {/* Add button */}

@@ -29,6 +29,7 @@ const DesignSchema = new mongoose.Schema(
         depth: Number,
         height: Number,
         modelPath: String,
+        textured: { type: Boolean, default: false },
         shading: { type: String, default: "standard" },
       },
     ],
