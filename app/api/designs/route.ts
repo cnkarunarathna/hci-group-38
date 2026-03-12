@@ -19,7 +19,6 @@ export async function GET(req: Request) {
       return NextResponse.json(publicDesigns);
     }
 
-    // Otherwise require auth
     const session = await getServerSession(authOptions);
     if (!session) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -54,6 +53,7 @@ export async function POST(req: Request) {
         id: item.id,
         itemId: item.type,
         modelPath: item.modelPath,
+        textured: item.textured ?? false,
         position: { x: item.x ?? 0, y: 0, z: item.y ?? 0 },
         rotation: { x: 0, y: item.rotation ?? 0, z: 0 },
         scale: { x: item.scale ?? 1, y: item.scale ?? 1, z: item.scale ?? 1 },

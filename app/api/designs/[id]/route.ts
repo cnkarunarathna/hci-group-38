@@ -47,6 +47,7 @@ export async function GET(
         id: dbItem.id || dbItem._id?.toString(),
         type: type,
         modelPath: dbItem.modelPath || undefined,
+        textured: dbItem.textured ?? false,
         x: dbItem.position?.x ?? 100,
         y: dbItem.position?.z ?? 100, // Z in backend maps to Y in 2D canvas
         rotation: dbItem.rotation?.y ?? 0,
@@ -126,6 +127,7 @@ export async function PUT(
         id: item.id,
         itemId: item.type,
         modelPath: item.modelPath,
+        textured: item.textured ?? false,
         position: { x: item.x ?? 0, y: 0, z: item.y ?? 0 },
         rotation: { x: 0, y: item.rotation ?? 0, z: 0 },
         scale: { x: item.scale ?? 1, y: item.scale ?? 1, z: item.scale ?? 1 },
