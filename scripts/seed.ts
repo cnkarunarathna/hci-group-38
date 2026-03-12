@@ -560,7 +560,62 @@ const MODELS = [
     depth: 66,
     height: 80,
     modelPath:
-      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/sofa_01/Sofa_01_4k.gltf",
+      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/sofa_01/Sofa_01_1k.gltf",
+    textured: true,
+  },
+  {
+    file: "chinese_tea_table",
+    label: "Chinese Tea Table",
+    category: "Tables",
+    width: 80,
+    depth: 80,
+    height: 45,
+    modelPath:
+      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/chinese_tea_table/chinese_tea_table_1k.gltf",
+    textured: true,
+  },
+  {
+    file: "mid_century_lounge_chair",
+    label: "Mid-Century Lounge Chair",
+    category: "Chairs",
+    width: 75,
+    depth: 80,
+    height: 85,
+    modelPath:
+      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
+    textured: true,
+  },
+  {
+    file: "modern_arm_chair_01",
+    label: "Modern Arm Chair",
+    category: "Chairs",
+    width: 75,
+    depth: 75,
+    height: 95,
+    modelPath:
+      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+    textured: true,
+  },
+  {
+    file: "steel_frame_shelves_03",
+    label: "Steel Frame Shelves",
+    category: "Storage",
+    width: 90,
+    depth: 40,
+    height: 180,
+    modelPath:
+      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/steel_frame_shelves_03/steel_frame_shelves_03_1k.gltf",
+    textured: true,
+  },
+  {
+    file: "wooden_table_02",
+    label: "Wooden Dining Table",
+    category: "Tables",
+    width: 160,
+    depth: 85,
+    height: 75,
+    modelPath:
+      "https://hci-group-38.s3.ap-southeast-1.amazonaws.com/models/wooden_table_02/wooden_table_02_1k.gltf",
     textured: true,
   },
 ];

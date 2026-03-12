@@ -89,7 +89,15 @@ export const ModelBrowser = () => {
       ...CATEGORY_ORDER.filter((c) => map[c]),
       ...Object.keys(map).filter((c) => !CATEGORY_ORDER.includes(c)),
     ];
-    return keys.map((cat) => ({ cat, items: map[cat] }));
+    return keys.map((cat) => ({
+      cat,
+      items: map[cat].sort((a, b) => {
+        // Polyhaven PBR models first, then alphabetical
+        if (a.textured && !b.textured) return -1;
+        if (!a.textured && b.textured) return 1;
+        return a.label.localeCompare(b.label);
+      }),
+    }));
   }, [filtered]);
 
   const handleAdd = (m: ModelEntry) => {
@@ -164,18 +172,24 @@ export const ModelBrowser = () => {
                       key={m.file}
                       className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 hover:shadow-sm transition-all group"
                     >
-                      {/* Color dot + name */}
+                      {/* Color dot + name + PBR badge */}
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0"
                           style={{
-                            backgroundColor:
-                              CATEGORY_COLORS[m.category] ?? "#64748b",
+                            backgroundColor: m.textured
+                              ? "#7c3aed"
+                              : (CATEGORY_COLORS[m.category] ?? "#64748b"),
                           }}
                         />
                         <span className="text-sm text-slate-700 truncate">
                           {m.label}
                         </span>
+                        {m.textured && (
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-violet-100 text-violet-600 border border-violet-200">
+                            PBR
+                          </span>
+                        )}
                       </div>
 
                       {/* Add button */}

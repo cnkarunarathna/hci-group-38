@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { FurnitureItem } from "@/store/useStore";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
+import { toProxiedUrl } from "@/utils";
 
 const getModelForType = (type: string) => {
   switch (type) {
@@ -23,7 +24,7 @@ const getModelForType = (type: string) => {
 export const ReadOnlyFurniture3DItem = ({ item }: { item: any }) => {
   // Handle both flat FurnitureItem format and DB nested format
   const type = item.itemId || item.type;
-  const modelPath = item.modelPath ?? getModelForType(type);
+  const modelPath = toProxiedUrl(item.modelPath ?? getModelForType(type));
   const gltf = useGLTF(modelPath as string) as any;
   const scene = gltf.scene;
 

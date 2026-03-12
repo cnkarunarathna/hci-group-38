@@ -11,6 +11,7 @@ import { FurnitureItem, useStore } from "@/store/useStore";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useThree, useFrame } from "@react-three/fiber";
+import { toProxiedUrl } from "@/utils";
 
 // Pre-load common models so they are ready instantly
 useGLTF.preload("/models/chairModernCushion.glb");
@@ -56,7 +57,7 @@ export const Furniture3DItem = ({
   const rotateStartX = useRef(0);
   const rotateStartAngle = useRef(0);
 
-  const modelPath = item.modelPath ?? getModelForType(item.type);
+  const modelPath = toProxiedUrl(item.modelPath ?? getModelForType(item.type));
   const { scene } = useGLTF(modelPath);
 
   const clonedScene = useMemo(() => scene.clone(), [scene]);
