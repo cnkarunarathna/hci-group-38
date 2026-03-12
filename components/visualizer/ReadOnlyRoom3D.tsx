@@ -10,7 +10,7 @@ export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
   const colorScheme = roomConfig.colorScheme || roomConfig.color || "#e2e8f0";
   const wallColor = roomConfig.wallColor || "#f1f5f9";
 
-  // Pre-create materials to avoid re-creating them on every render
+  // Pre-create floor material to avoid re-creating it on every render
   const floorMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -19,16 +19,6 @@ export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
         metalness: 0.1,
       }),
     [colorScheme],
-  );
-
-  const wallMaterial = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: wallColor,
-        roughness: 0.9,
-        metalness: 0.05,
-      }),
-    [wallColor],
   );
 
   const wallHeight = 250; // Standard wall height
@@ -43,7 +33,7 @@ export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
         receiveShadow
       >
         <planeGeometry args={[width, length]} />
-        <primitive object={floorMaterial} />
+        <primitive object={floorMaterial} attach="material" />
       </mesh>
 
       {/* Walls Group */}
@@ -57,17 +47,25 @@ export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
           <boxGeometry
             args={[width + wallThickness * 2, wallHeight, wallThickness]}
           />
-          <primitive object={wallMaterial} />
+          <meshStandardMaterial
+            color={wallColor}
+            roughness={0.9}
+            metalness={0.05}
+          />
         </mesh>
 
-        {/* Front Wall (Optional - usually left open for viewing, but adding a low rim is nice) */}
+        {/* Front Wall skirting rim */}
         <mesh
           position={[0, -wallHeight / 2 + 10, length / 2 + wallThickness / 2]}
           receiveShadow
           castShadow
         >
           <boxGeometry args={[width + wallThickness * 2, 20, wallThickness]} />
-          <primitive object={wallMaterial} />
+          <meshStandardMaterial
+            color={wallColor}
+            roughness={0.9}
+            metalness={0.05}
+          />
         </mesh>
 
         {/* Left Wall */}
@@ -77,7 +75,11 @@ export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
           castShadow
         >
           <boxGeometry args={[wallThickness, wallHeight, length]} />
-          <primitive object={wallMaterial} />
+          <meshStandardMaterial
+            color={wallColor}
+            roughness={0.9}
+            metalness={0.05}
+          />
         </mesh>
 
         {/* Right Wall */}
@@ -87,7 +89,11 @@ export const ReadOnlyRoom3D = ({ roomConfig }: { roomConfig: any }) => {
           castShadow
         >
           <boxGeometry args={[wallThickness, wallHeight, length]} />
-          <primitive object={wallMaterial} />
+          <meshStandardMaterial
+            color={wallColor}
+            roughness={0.9}
+            metalness={0.05}
+          />
         </mesh>
       </group>
     </group>

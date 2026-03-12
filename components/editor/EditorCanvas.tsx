@@ -1,8 +1,76 @@
 "use client";
 
 import React, { useRef, useState, useEffect, useCallback } from "react";
-import { useStore, FurnitureItem } from "@/store/useStore";
+import { useStore, FurnitureItem, RoomConfig } from "@/store/useStore";
 import { RotateCw, MoveDiagonal } from "lucide-react";
+
+// Returns the axis-aligned bounding box half-extents of an item, accounting for its rotation.
+function getItemAABB(item: FurnitureItem): { halfW: number; halfH: number } {
+  const rad = (item.rotation * Math.PI) / 180;
+  const absCos = Math.abs(Math.cos(rad));
+  const absSin = Math.abs(Math.sin(rad));
+  const hw = (item.width * item.scale) / 2;
+  const hd = (item.depth * item.scale) / 2;
+  return {
+    halfW: hw * absCos + hd * absSin,
+    halfH: hw * absSin + hd * absCos,
+  };
+}
+
+// Clamps an item's centre position so it stays fully within the room.
+function clampToRoom(
+  x: number,
+  y: number,
+  item: FurnitureItem,
+  roomConfig: RoomConfig,
+): { x: number; y: number } {
+  const { halfW, halfH } = getItemAABB(item);
+  const roomW = roomConfig.width;
+  const roomH = roomConfig.length;
+
+  let cx = Math.max(halfW, Math.min(roomW - halfW, x));
+  let cy = Math.max(halfH, Math.min(roomH - halfH, y));
+
+  // L-shaped room: the top-right quadrant is cut out.
+  // clipPath polygon keeps: full left half + bottom-right quadrant.
+  if (roomConfig.shape === "l-shaped") {
+    const cutX = roomW / 2;
+    const cutY = roomH / 2;
+    // If the item's AABB overlaps the cut region, push it out by the shortest path.
+    if (cx + halfW > cutX && cy - halfH < cutY) {
+      const pushLeft = cx + halfW - cutX;
+      const pushDown = cutY - (cy - halfH);
+      if (pushLeft <= pushDown) {
+        cx = cutX - halfW;
+      } else {
+        cy = cutY + halfH;
+      }
+    }
+  }
+
+  return { x: cx, y: cy };
+}
+
+// Returns true if any part of the item's AABB is outside the valid room area.
+function isItemOutOfBounds(
+  item: FurnitureItem,
+  roomConfig: RoomConfig,
+): boolean {
+  const { halfW, halfH } = getItemAABB(item);
+  const roomW = roomConfig.width;
+  const roomH = roomConfig.length;
+
+  if (item.x - halfW < 0 || item.x + halfW > roomW) return true;
+  if (item.y - halfH < 0 || item.y + halfH > roomH) return true;
+
+  if (roomConfig.shape === "l-shaped") {
+    const cutX = roomW / 2;
+    const cutY = roomH / 2;
+    if (item.x + halfW > cutX && item.y - halfH < cutY) return true;
+  }
+
+  return false;
+}
 
 export const EditorCanvas = () => {
   const {
@@ -170,11 +238,16 @@ export const EditorCanvas = () => {
       const deltaX = (e.clientX - dragInfo.startX) / zoom;
       const deltaY = (e.clientY - dragInfo.startY) / zoom;
 
-      // Update position
-      updateFurniture(dragInfo.id, {
-        x: dragInfo.initialItemX + deltaX,
-        y: dragInfo.initialItemY + deltaY,
-      });
+      const rawX = dragInfo.initialItemX + deltaX;
+      const rawY = dragInfo.initialItemY + deltaY;
+
+      // Clamp position to room boundaries (accounts for item AABB + rotation)
+      const draggedItem = furnitureLayout.find((i) => i.id === dragInfo.id);
+      const { x: clampedX, y: clampedY } = draggedItem
+        ? clampToRoom(rawX, rawY, draggedItem, roomConfig)
+        : { x: rawX, y: rawY };
+
+      updateFurniture(dragInfo.id, { x: clampedX, y: clampedY });
     } else if (isRotating && rotateInfo) {
       // Calculate angle
       const dx1 = rotateInfo.startX - rotateInfo.centerX;
@@ -304,6 +377,7 @@ export const EditorCanvas = () => {
         >
           {furnitureLayout.map((item) => {
             const isActive = activeItem === item.id;
+            const outOfBounds = isItemOutOfBounds(item, roomConfig);
 
             return (
               <div
@@ -316,13 +390,17 @@ export const EditorCanvas = () => {
                   height: `${item.depth * item.scale}px`,
                   backgroundColor: item.color,
                   transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
-                  opacity: 0.9,
+                  opacity: outOfBounds ? 0.6 : 0.9,
                   border: isActive
-                    ? "3px solid #3b82f6"
-                    : "1px solid rgba(0,0,0,0.2)",
+                    ? `3px solid ${outOfBounds ? "#ef4444" : "#3b82f6"}`
+                    : outOfBounds
+                      ? "2px solid #ef4444"
+                      : "1px solid rgba(0,0,0,0.2)",
                   zIndex: isActive ? 10 : 1,
                   boxShadow: isActive
-                    ? "0 0 0 4px rgba(59, 130, 246, 0.2), 0 10px 15px -3px rgba(0, 0, 0, 0.1)"
+                    ? outOfBounds
+                      ? "0 0 0 4px rgba(239, 68, 68, 0.2), 0 10px 15px -3px rgba(0, 0, 0, 0.1)"
+                      : "0 0 0 4px rgba(59, 130, 246, 0.2), 0 10px 15px -3px rgba(0, 0, 0, 0.1)"
                     : "0 4px 6px rgba(0,0,0,0.1)",
                   borderRadius:
                     item.type === "Table" && item.width === item.depth
@@ -365,7 +443,7 @@ export const EditorCanvas = () => {
                     </div>
                     {/* Connecting Line */}
                     <div
-                      className="absolute top-0 left-1/2 -translate-x-1/2 w-[2px] h-8 bg-blue-500 origin-bottom"
+                      className="absolute top-0 left-1/2 -translate-x-1/2 w-0.5 h-8 bg-blue-500 origin-bottom"
                       style={{
                         transform: `translateX(-50%) translateY(-100%) scaleY(${1 / zoom}) scaleX(${1 / zoom})`,
                       }}
@@ -390,6 +468,19 @@ export const EditorCanvas = () => {
                   >
                     {Math.round(item.width * item.scale)} x{" "}
                     {Math.round(item.depth * item.scale)}
+                  </span>
+                )}
+
+                {/* Out-of-bounds warning badge */}
+                {outOfBounds && (
+                  <span
+                    className="absolute -top-5 left-1/2 text-[10px] font-bold text-white bg-red-500 px-1.5 py-0.5 rounded shadow select-none pointer-events-none whitespace-nowrap"
+                    style={{
+                      transform: `translateX(-50%) scale(${1 / Math.max(0.5, zoom)})`,
+                      transformOrigin: "bottom center",
+                    }}
+                  >
+                    Out of bounds
                   </span>
                 )}
               </div>
