@@ -27,6 +27,16 @@ export interface FurnitureItem {
   height: number; // base dimension
   shading: ShadingType;
   textured?: boolean; // true = model has baked PBR textures, skip colour override
+  // Per-slot texture overrides for PBR models. Each value is a proxied URL.
+  // When set, the corresponding material slot is replaced via TextureLoader.
+  overrideTextures?: {
+    diffuse?: string;
+    normal?: string;
+    arm?: string;
+  };
+  // Slug of the polyhaven model whose texture set is currently applied as a preset.
+  // undefined = original GLTF textures, any slug string = cross-model texture swap.
+  texturePresetSlug?: string;
 }
 
 interface EditorState {

@@ -1,12 +1,36 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useStore } from "@/store/useStore";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Trash2, Box } from "lucide-react";
+import { Trash2, Box, RotateCcw } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { toProxiedUrl } from "@/utils";
+
+// A complete texture set that can be applied to any polyhaven model.
+interface MaterialPreset {
+  slug: string;
+  label: string;
+  textures: {
+    diffuse?: string;
+    normal?: string;
+    arm?: string;
+  };
+}
+
+function classifyTexture(
+  name: string,
+  uri: string,
+): "diffuse" | "normal" | "arm" | "other" {
+  const s = (name + uri).toLowerCase();
+  if (s.includes("diff")) return "diffuse";
+  if (s.includes("nor") || s.includes("normal")) return "normal";
+  if (s.includes("arm") || s.includes("roughness") || s.includes("metallic"))
+    return "arm";
+  return "other";
+}
 
 export const PropertiesPanel = () => {
   const {
@@ -19,9 +43,75 @@ export const PropertiesPanel = () => {
 
   const item = furnitureLayout.find((f) => f.id === activeItem);
 
+  // Fetch the full material preset library (one entry per polyhaven model) the first
+  // time ANY textured model is selected in this panel instance.
+  const [materialPresets, setMaterialPresets] = useState<MaterialPreset[]>([]);
+  const [presetsLoading, setPresetsLoading] = useState(false);
+  const presetsLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (!item?.textured || presetsLoadedRef.current) return;
+    presetsLoadedRef.current = true;
+    setPresetsLoading(true);
+
+    fetch("/api/furniture?available=true")
+      .then((r) => r.json())
+      .then(
+        async (
+          allModels: Array<{
+            file: string;
+            label: string;
+            modelPath?: string;
+            textured?: boolean;
+          }>,
+        ) => {
+          const texturedModels = allModels.filter(
+            (m) => m.textured && m.modelPath,
+          );
+
+          const presets = await Promise.all(
+            texturedModels.map(async (m) => {
+              const proxied = toProxiedUrl(m.modelPath!);
+              const baseUrl = proxied.substring(
+                0,
+                proxied.lastIndexOf("/") + 1,
+              );
+              try {
+                const gltf = await fetch(proxied).then((r) => r.json());
+                const images: { uri?: string; name?: string }[] =
+                  gltf.images ?? [];
+                const textures: MaterialPreset["textures"] = {};
+                for (const img of images) {
+                  if (!img.uri) continue;
+                  const type = classifyTexture(img.name ?? "", img.uri);
+                  const url = baseUrl + img.uri;
+                  if (type === "diffuse" && !textures.diffuse)
+                    textures.diffuse = url;
+                  else if (type === "normal" && !textures.normal)
+                    textures.normal = url;
+                  else if (type === "arm" && !textures.arm) textures.arm = url;
+                }
+                return {
+                  slug: m.file,
+                  label: m.label,
+                  textures,
+                } as MaterialPreset;
+              } catch {
+                return null;
+              }
+            }),
+          );
+
+          setMaterialPresets(presets.filter(Boolean) as MaterialPreset[]);
+        },
+      )
+      .catch(console.error)
+      .finally(() => setPresetsLoading(false));
+  }, [item?.textured]);
+
   if (!item) {
     return (
-      <div className="p-6 border border-slate-200/50 rounded-xl bg-white/40 backdrop-blur shadow-sm text-center flex flex-col items-center justify-center min-h-[160px]">
+      <div className="p-6 border border-slate-200/50 rounded-xl bg-white/40 backdrop-blur shadow-sm text-center flex flex-col items-center justify-center min-h-40">
         <div className="w-10 h-10 rounded-full bg-slate-100/80 flex items-center justify-center mb-3 text-slate-400 shadow-inner border border-slate-200/50">
           <Box className="w-5 h-5" />
         </div>
@@ -169,14 +259,40 @@ export const PropertiesPanel = () => {
           </div>
         ) : (
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-slate-500">
-              Color
+            <Label
+              htmlFor="item-tint"
+              className="text-xs font-semibold text-slate-500"
+            >
+              Tint
             </Label>
-            <div className="flex items-center h-9 px-2 bg-slate-50 border border-slate-200 rounded-lg">
-              <span className="text-xs text-slate-400 italic">
-                Baked textures — no override
+            <div className="flex items-center gap-2 bg-white/50 border border-slate-200 rounded-lg p-1 shadow-inner h-9">
+              <input
+                id="item-tint"
+                type="color"
+                value={item.color || "#ffffff"}
+                onChange={(e) =>
+                  updateFurniture(item.id, { color: e.target.value })
+                }
+                aria-label="Texture tint colour"
+                title="Tint colour multiplied over PBR diffuse texture"
+                className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
+              />
+              <span className="text-xs text-slate-600 font-medium uppercase font-mono flex-1 truncate">
+                {item.color}
               </span>
+              {item.color !== "#ffffff" && (
+                <button
+                  onClick={() => updateFurniture(item.id, { color: "#ffffff" })}
+                  title="Reset tint to white (no tint)"
+                  className="text-slate-400 hover:text-slate-600 transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                </button>
+              )}
             </div>
+            <p className="text-[10px] text-slate-400 italic leading-tight">
+              Multiplied over PBR diffuse · white = no tint
+            </p>
           </div>
         )}
 
@@ -205,6 +321,99 @@ export const PropertiesPanel = () => {
           </select>
         </div>
       </div>
+      {/* Material Presets section — shown only for PBR/textured models */}
+      {item.textured && (
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <Label className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+              Material Presets
+            </Label>
+            <div className="flex items-center gap-2">
+              {presetsLoading && (
+                <span className="text-[10px] text-slate-400 animate-pulse">
+                  Loading…
+                </span>
+              )}
+              {item.texturePresetSlug && (
+                <button
+                  onClick={() =>
+                    updateFurniture(item.id, {
+                      overrideTextures: {},
+                      texturePresetSlug: undefined,
+                    })
+                  }
+                  title="Reset to the model's original textures"
+                  className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600 transition-colors"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+
+          {!presetsLoading && materialPresets.length === 0 && (
+            <p className="text-xs text-slate-400 italic">
+              No material presets available.
+            </p>
+          )}
+
+          {materialPresets.length > 0 && (
+            <>
+              <p className="text-[10px] text-slate-400 leading-tight">
+                Click a preset to apply its textures to this model.
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {materialPresets.map((preset) => {
+                  const isSelected = item.texturePresetSlug === preset.slug;
+                  return (
+                    <button
+                      key={preset.slug}
+                      type="button"
+                      title={`Apply material from: ${preset.label}`}
+                      onClick={() =>
+                        updateFurniture(item.id, {
+                          overrideTextures: preset.textures,
+                          texturePresetSlug: preset.slug,
+                        })
+                      }
+                      className={`flex flex-col items-center gap-1 rounded-lg p-0.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer ${
+                        isSelected
+                          ? "ring-2 ring-blue-500 ring-offset-1"
+                          : "hover:ring-2 hover:ring-slate-300 hover:ring-offset-1"
+                      }`}
+                    >
+                      {preset.textures.diffuse ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={preset.textures.diffuse}
+                          alt={preset.label}
+                          loading="lazy"
+                          className="w-full aspect-square object-cover rounded-md border border-slate-200 shadow-sm bg-slate-100"
+                        />
+                      ) : (
+                        <div className="w-full aspect-square rounded-md bg-slate-200 flex items-center justify-center">
+                          <span className="text-slate-400 text-[10px]">
+                            No preview
+                          </span>
+                        </div>
+                      )}
+                      <span
+                        className={`text-[10px] font-medium px-1 text-center leading-tight line-clamp-2 ${
+                          isSelected ? "text-blue-600" : "text-slate-600"
+                        }`}
+                      >
+                        {preset.label}
+                        {isSelected && " ✓"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 };

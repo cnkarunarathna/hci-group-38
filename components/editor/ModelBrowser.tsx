@@ -108,7 +108,10 @@ export const ModelBrowser = () => {
       y: 150,
       rotation: 0,
       scale: 1,
-      color: CATEGORY_COLORS[m.category] ?? "#64748b",
+      // Textured models use colour as a tint multiplier; white = no tint (original textures).
+      color: m.textured
+        ? "#ffffff"
+        : (CATEGORY_COLORS[m.category] ?? "#64748b"),
       width: m.width,
       depth: m.depth,
       height: m.height,
