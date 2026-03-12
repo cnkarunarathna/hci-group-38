@@ -142,30 +142,43 @@ export const PropertiesPanel = () => {
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <Label
-            htmlFor="item-color"
-            className="text-xs font-semibold text-slate-500"
-          >
-            Color
-          </Label>
-          <div className="flex items-center gap-2 bg-white/50 border border-slate-200 rounded-lg p-1 shadow-inner h-9">
-            <input
-              id="item-color"
-              type="color"
-              value={item.color || "#ffffff"}
-              onChange={(e) =>
-                updateFurniture(item.id, { color: e.target.value })
-              }
-              aria-label="Furniture item colour"
-              title="Pick item colour"
-              className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
-            />
-            <span className="text-xs text-slate-600 font-medium uppercase font-mono">
-              {item.color}
-            </span>
+        {!item.textured ? (
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="item-color"
+              className="text-xs font-semibold text-slate-500"
+            >
+              Color
+            </Label>
+            <div className="flex items-center gap-2 bg-white/50 border border-slate-200 rounded-lg p-1 shadow-inner h-9">
+              <input
+                id="item-color"
+                type="color"
+                value={item.color || "#ffffff"}
+                onChange={(e) =>
+                  updateFurniture(item.id, { color: e.target.value })
+                }
+                aria-label="Furniture item colour"
+                title="Pick item colour"
+                className="w-6 h-6 rounded cursor-pointer border-0 p-0 bg-transparent"
+              />
+              <span className="text-xs text-slate-600 font-medium uppercase font-mono">
+                {item.color}
+              </span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-slate-500">
+              Color
+            </Label>
+            <div className="flex items-center h-9 px-2 bg-slate-50 border border-slate-200 rounded-lg">
+              <span className="text-xs text-slate-400 italic">
+                Baked textures — no override
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <Label

@@ -47,6 +47,16 @@ export const ReadOnlyFurniture3DItem = ({ item }: { item: any }) => {
   }, [item.color, item.shading]);
 
   React.useEffect(() => {
+    if (item.textured) {
+      // Preserve baked PBR textures — no colour override
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      return;
+    }
     clonedScene.traverse((child: THREE.Object3D) => {
       if (child instanceof THREE.Mesh) {
         child.material = material;
@@ -54,7 +64,7 @@ export const ReadOnlyFurniture3DItem = ({ item }: { item: any }) => {
         child.receiveShadow = true;
       }
     });
-  }, [clonedScene, material]);
+  }, [clonedScene, material, item.textured]);
 
   const scale = item.scale?.x !== undefined ? item.scale.x : item.scale || 1;
   const w = item.width * scale;

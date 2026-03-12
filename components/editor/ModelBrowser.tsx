@@ -13,6 +13,8 @@ interface ModelEntry {
   depth: number;
   height: number;
   isAvailable: boolean;
+  modelPath?: string; // full S3 URL when textured
+  textured?: boolean;
 }
 
 const CATEGORY_ORDER = [
@@ -93,7 +95,7 @@ export const ModelBrowser = () => {
   const handleAdd = (m: ModelEntry) => {
     addFurniture({
       type: m.label,
-      modelPath: `/models/${m.file}.glb`,
+      modelPath: m.modelPath ?? `/models/${m.file}.glb`,
       x: 150,
       y: 150,
       rotation: 0,
@@ -103,6 +105,7 @@ export const ModelBrowser = () => {
       depth: m.depth,
       height: m.height,
       shading: "standard",
+      textured: m.textured ?? false,
     });
   };
 
@@ -142,7 +145,9 @@ export const ModelBrowser = () => {
                 <div className="flex items-center gap-2 px-1 mb-1.5">
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: CATEGORY_COLORS[cat] ?? "#64748b" }}
+                    style={{
+                      backgroundColor: CATEGORY_COLORS[cat] ?? "#64748b",
+                    }}
                   />
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                     {cat}

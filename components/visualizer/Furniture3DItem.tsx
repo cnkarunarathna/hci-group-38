@@ -91,6 +91,22 @@ export const Furniture3DItem = ({
   }, [item.color, item.shading]);
 
   useEffect(() => {
+    if (item.textured) {
+      // Preserve baked PBR textures — only add emissive tint when selected
+      clonedScene.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          const mat = child.material as THREE.MeshStandardMaterial;
+          if (mat?.isMeshStandardMaterial) {
+            mat.emissive.set(isActive ? "#1d4ed8" : "#000000");
+            mat.emissiveIntensity = isActive ? 0.12 : 0;
+          }
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      return;
+    }
+    // Legacy: apply flat colour override for low-poly models
     clonedScene.traverse((child) => {
       if (child instanceof THREE.Mesh) {
         child.material = isActive ? activeMaterial : material;
@@ -98,7 +114,7 @@ export const Furniture3DItem = ({
         child.receiveShadow = true;
       }
     });
-  }, [clonedScene, isActive, material, activeMaterial]);
+  }, [clonedScene, isActive, material, activeMaterial, item.textured]);
 
   const w = item.width * item.scale;
   const d = item.depth * item.scale;
