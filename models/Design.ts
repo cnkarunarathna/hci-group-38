@@ -16,6 +16,7 @@ const DesignSchema = new mongoose.Schema(
       length: { type: Number, required: true },
       shape: { type: String, default: "rectangle" },
       color: { type: String, default: "#ffffff" },
+      wallColor: { type: String, default: "#f1f5f9" },
     },
     furnitureLayout: [
       {
@@ -31,6 +32,12 @@ const DesignSchema = new mongoose.Schema(
         modelPath: String,
         textured: { type: Boolean, default: false },
         shading: { type: String, default: "standard" },
+        overrideTextures: {
+          diffuse: { type: String, default: null },
+          normal: { type: String, default: null },
+          arm: { type: String, default: null },
+        },
+        texturePresetSlug: { type: String, default: null },
       },
     ],
     thumbnail: {

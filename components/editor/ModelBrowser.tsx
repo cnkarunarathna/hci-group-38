@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { useStore } from "@/store/useStore";
+import { useStore, FurnitureItem, RoomConfig } from "@/store/useStore";
 import { Search, Plus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -45,8 +45,48 @@ const CATEGORY_COLORS: Record<string, string> = {
   Benches: "#14b8a6",
 };
 
+// Finds the first grid position in the room where the new item doesn't overlap existing items.
+function findFreePosition(
+  newItem: { width: number; depth: number; scale: number },
+  existing: FurnitureItem[],
+  roomConfig: RoomConfig,
+): { x: number; y: number } {
+  const hw = (newItem.width * newItem.scale) / 2;
+  const hd = (newItem.depth * newItem.scale) / 2;
+  const padding = 20;
+  const step = Math.max(newItem.width, newItem.depth) * newItem.scale + padding;
+  const roomW = roomConfig.width;
+  const roomH = roomConfig.length;
+
+  const overlaps = (cx: number, cy: number): boolean => {
+    for (const item of existing) {
+      const eHw = (item.width * item.scale) / 2;
+      const eHd = (item.depth * item.scale) / 2;
+      if (
+        Math.abs(cx - item.x) < hw + eHw + padding &&
+        Math.abs(cy - item.y) < hd + eHd + padding
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let cy = hd + padding; cy < roomH - hd; cy += step) {
+    for (let cx = hw + padding; cx < roomW - hw; cx += step) {
+      if (!overlaps(cx, cy)) return { x: cx, y: cy };
+    }
+  }
+
+  // Fallback: place near centre if room is completely packed
+  return {
+    x: Math.min(roomW / 2, roomW - hw - padding),
+    y: Math.min(roomH / 2, roomH - hd - padding),
+  };
+}
+
 export const ModelBrowser = () => {
-  const { addFurniture } = useStore();
+  const { addFurniture, furnitureLayout, roomConfig } = useStore();
   const [search, setSearch] = useState("");
   const [models, setModels] = useState<ModelEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,23 +141,23 @@ export const ModelBrowser = () => {
   }, [filtered]);
 
   const handleAdd = (m: ModelEntry) => {
-    addFurniture({
+    const newItem = {
       type: m.label,
       modelPath: m.modelPath ?? `/models/${m.file}.glb`,
-      x: 150,
-      y: 150,
       rotation: 0,
       scale: 1,
-      // Textured models use colour as a tint multiplier; white = no tint (original textures).
       color: m.textured
         ? "#ffffff"
         : (CATEGORY_COLORS[m.category] ?? "#64748b"),
       width: m.width,
       depth: m.depth,
       height: m.height,
-      shading: "standard",
+      shading: "standard" as const,
       textured: m.textured ?? false,
-    });
+    };
+
+    const { x, y } = findFreePosition(newItem, furnitureLayout, roomConfig);
+    addFurniture({ ...newItem, x, y });
   };
 
   return (

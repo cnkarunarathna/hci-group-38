@@ -62,6 +62,8 @@ export async function POST(req: Request) {
         depth: item.depth,
         height: item.height,
         shading: item.shading,
+        overrideTextures: item.overrideTextures ?? null,
+        texturePresetSlug: item.texturePresetSlug ?? null,
       }),
     );
 

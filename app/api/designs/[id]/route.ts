@@ -57,13 +57,24 @@ export async function GET(
         depth: dbItem.depth ?? defaults.depth,
         height: dbItem.height ?? defaults.height,
         shading: dbItem.shading || "standard",
+        overrideTextures: dbItem.overrideTextures
+          ? {
+              diffuse: dbItem.overrideTextures.diffuse || undefined,
+              normal: dbItem.overrideTextures.normal || undefined,
+              arm: dbItem.overrideTextures.arm || undefined,
+            }
+          : undefined,
+        texturePresetSlug: dbItem.texturePresetSlug || undefined,
       };
     });
 
     const mappedRoomConfig = {
       width: design.roomConfig?.width || 500,
       length: design.roomConfig?.length || 500,
-      colorScheme: design.roomConfig?.color || "#ffffff",
+      shape: design.roomConfig?.shape || "rectangular",
+      colorScheme: design.roomConfig?.color || "#e2e8f0",
+      wallColor: design.roomConfig?.wallColor || "#f1f5f9",
+      shading: design.roomConfig?.shading || "standard",
     };
 
     return NextResponse.json({
@@ -117,8 +128,9 @@ export async function PUT(
       updates.roomConfig = {
         width: body.roomConfig.width,
         length: body.roomConfig.length,
-        shape: "rectangle",
+        shape: body.roomConfig.shape || "rectangular",
         color: body.roomConfig.colorScheme,
+        wallColor: body.roomConfig.wallColor || "#f1f5f9",
       };
     }
 
@@ -136,6 +148,8 @@ export async function PUT(
         depth: item.depth,
         height: item.height,
         shading: item.shading,
+        overrideTextures: item.overrideTextures ?? null,
+        texturePresetSlug: item.texturePresetSlug ?? null,
       }));
     }
 
