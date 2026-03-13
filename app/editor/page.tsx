@@ -23,6 +23,10 @@ import Link from "next/link";
 import { useStore } from "@/store/useStore";
 import { toast } from "sonner";
 
+type FurnitureCatalogItem = {
+  textured?: boolean;
+};
+
 function EditorContent() {
   const { status } = useSession();
   const router = useRouter();
@@ -41,6 +45,32 @@ function EditorContent() {
   );
   const [showBrowser, setShowBrowser] = useState(true);
   const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
+  const [modelCounts, setModelCounts] = useState<{
+    total: number;
+    lowPoly: number;
+    polyhaven: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const fetchModelCounts = async () => {
+      try {
+        const res = await fetch("/api/furniture?available=true");
+        if (!res.ok) return;
+        const data = (await res.json()) as FurnitureCatalogItem[];
+        const polyhaven = data.filter((item) => item.textured).length;
+        const total = data.length;
+        setModelCounts({
+          total,
+          polyhaven,
+          lowPoly: total - polyhaven,
+        });
+      } catch (error) {
+        console.error("Failed to load model counts:", error);
+      }
+    };
+
+    void fetchModelCounts();
+  }, []);
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -345,7 +375,11 @@ function EditorContent() {
               <span className="text-sm font-semibold text-slate-700">
                 Model Browser
               </span>
-              <span className="ml-auto text-xs text-slate-400">61 models</span>
+              <span className="ml-auto text-[11px] text-slate-400 text-right leading-tight">
+                {modelCounts
+                  ? `${modelCounts.total} total (${modelCounts.lowPoly} low-poly + ${modelCounts.polyhaven} polyhaven)`
+                  : "Loading..."}
+              </span>
             </div>
             <div className="flex-1 overflow-hidden">
               <ModelBrowser />
