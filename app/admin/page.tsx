@@ -143,6 +143,18 @@ export default function AdminDashboard() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [addingFurniture, setAddingFurniture] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [polyhavenZipFile, setPolyhavenZipFile] = useState<File | null>(null);
+  const [polyhavenUploading, setPolyhavenUploading] = useState(false);
+  const [polyhavenError, setPolyhavenError] = useState<string | null>(null);
+  const [newPolyhavenFurniture, setNewPolyhavenFurniture] = useState({
+    label: "",
+    category: "",
+    slug: "",
+    width: 100,
+    depth: 100,
+    height: 100,
+  });
+  const polyhavenInputRef = useRef<HTMLInputElement>(null);
 
   const [designerData, setDesignerData] = useState({
     name: "",
@@ -367,6 +379,92 @@ export default function AdminDashboard() {
       setUploading(false);
     } finally {
       setAddingFurniture(false);
+    }
+  };
+
+  const handlePolyhavenSelect = useCallback((file: File | null) => {
+    if (!file) {
+      setPolyhavenZipFile(null);
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setPolyhavenError("Please select a .zip file from Polyhaven.");
+      return;
+    }
+
+    const zipBase = file.name.replace(/\.zip$/i, "") || "polyhaven_model";
+
+    setPolyhavenError(null);
+    setPolyhavenZipFile(file);
+    setNewPolyhavenFurniture((prev) => ({
+      ...prev,
+      slug: prev.slug || zipBase.toLowerCase().replace(/[^a-z0-9_-]/g, "_"),
+      label:
+        prev.label ||
+        zipBase
+          .replace(/[_-]+/g, " ")
+          .replace(/\b\w/g, (ch) => ch.toUpperCase()),
+    }));
+  }, []);
+
+  const handleAddPolyhavenFurniture = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!polyhavenZipFile) {
+      setPolyhavenError("Please choose a Polyhaven ZIP file first.");
+      return;
+    }
+
+    if (
+      !newPolyhavenFurniture.label ||
+      !newPolyhavenFurniture.category ||
+      !newPolyhavenFurniture.slug
+    ) {
+      setPolyhavenError("Label, category and slug are required.");
+      return;
+    }
+
+    setPolyhavenUploading(true);
+    setPolyhavenError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("label", newPolyhavenFurniture.label);
+      formData.append("category", newPolyhavenFurniture.category);
+      formData.append("slug", newPolyhavenFurniture.slug);
+      formData.append("width", String(newPolyhavenFurniture.width));
+      formData.append("depth", String(newPolyhavenFurniture.depth));
+      formData.append("height", String(newPolyhavenFurniture.height));
+
+      formData.append("zipFile", polyhavenZipFile);
+
+      const res = await fetch("/api/furniture/upload-polyhaven", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Polyhaven upload failed");
+      }
+
+      setPolyhavenZipFile(null);
+      setNewPolyhavenFurniture({
+        label: "",
+        category: "",
+        slug: "",
+        width: 100,
+        depth: 100,
+        height: 100,
+      });
+      if (polyhavenInputRef.current) polyhavenInputRef.current.value = "";
+      fetchFurniture();
+    } catch (err: unknown) {
+      console.error(err);
+      setPolyhavenError((err as Error).message);
+    } finally {
+      setPolyhavenUploading(false);
     }
   };
 
@@ -1214,6 +1312,187 @@ export default function AdminDashboard() {
                       <>
                         <Plus className="w-3.5 h-3.5 mr-1" />
                         Add
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+
+            <motion.div
+              variants={fadeUp}
+              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm"
+            >
+              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-2">
+                Add Polyhaven Textured Model
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
+                Upload the Polyhaven ZIP package directly. The server extracts
+                .gltf, .bin and textures, uploads them to S3 under
+                models/&lt;slug&gt;/, then creates a textured furniture record.
+              </p>
+
+              <form
+                onSubmit={handleAddPolyhavenFurniture}
+                className="space-y-4"
+              >
+                <div
+                  className={`relative border-2 border-dashed rounded-xl p-5 text-center transition-all duration-200 cursor-pointer group ${
+                    polyhavenZipFile
+                      ? "border-green-400 bg-green-50/50 dark:bg-green-900/10 dark:border-green-600"
+                      : polyhavenError
+                        ? "border-rose-400 bg-rose-50/50 dark:bg-rose-900/10 dark:border-rose-600"
+                        : "border-zinc-300 dark:border-zinc-700 hover:border-orange-400 dark:hover:border-orange-500 hover:bg-orange-50/30 dark:hover:bg-orange-900/5"
+                  }`}
+                  onClick={() => polyhavenInputRef.current?.click()}
+                >
+                  <input
+                    ref={polyhavenInputRef}
+                    type="file"
+                    className="hidden"
+                    accept=".zip,application/zip,application/x-zip-compressed"
+                    onChange={(e) =>
+                      handlePolyhavenSelect(e.target.files?.[0] ?? null)
+                    }
+                  />
+                  {polyhavenZipFile ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <CheckCircle2 className="w-8 h-8 text-green-500" />
+                      <p className="text-sm text-zinc-700 dark:text-zinc-300 font-medium">
+                        {polyhavenZipFile.name}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        {(polyhavenZipFile.size / 1024 / 1024).toFixed(2)} MB ·
+                        Click to replace
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center group-hover:bg-orange-100 dark:group-hover:bg-orange-900/20 transition-colors">
+                        <FileBox className="w-5 h-5 text-zinc-400 group-hover:text-orange-500 transition-colors" />
+                      </div>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400 font-medium">
+                        Select Polyhaven ZIP file
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {polyhavenError && (
+                  <div className="flex items-center gap-2 text-sm text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800/40 rounded-lg px-3 py-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    {polyhavenError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 items-end">
+                  <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                    <Label className="text-xs">Label</Label>
+                    <Input
+                      required
+                      className="h-8 text-xs"
+                      value={newPolyhavenFurniture.label}
+                      onChange={(e) =>
+                        setNewPolyhavenFurniture((prev) => ({
+                          ...prev,
+                          label: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                    <Label className="text-xs">Category</Label>
+                    <Input
+                      required
+                      className="h-8 text-xs"
+                      value={newPolyhavenFurniture.category}
+                      onChange={(e) =>
+                        setNewPolyhavenFurniture((prev) => ({
+                          ...prev,
+                          category: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 col-span-2 lg:col-span-1">
+                    <Label className="text-xs">Slug</Label>
+                    <Input
+                      required
+                      className="h-8 text-xs font-mono"
+                      value={newPolyhavenFurniture.slug}
+                      onChange={(e) =>
+                        setNewPolyhavenFurniture((prev) => ({
+                          ...prev,
+                          slug: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">W (cm)</Label>
+                    <Input
+                      type="number"
+                      required
+                      className="h-8 text-xs"
+                      value={newPolyhavenFurniture.width}
+                      onChange={(e) =>
+                        setNewPolyhavenFurniture((prev) => ({
+                          ...prev,
+                          width: parseInt(e.target.value) || 0,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">D (cm)</Label>
+                    <Input
+                      type="number"
+                      required
+                      className="h-8 text-xs"
+                      value={newPolyhavenFurniture.depth}
+                      onChange={(e) =>
+                        setNewPolyhavenFurniture((prev) => ({
+                          ...prev,
+                          depth: parseInt(e.target.value) || 0,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">H (cm)</Label>
+                    <Input
+                      type="number"
+                      required
+                      className="h-8 text-xs"
+                      value={newPolyhavenFurniture.height}
+                      onChange={(e) =>
+                        setNewPolyhavenFurniture((prev) => ({
+                          ...prev,
+                          height: parseInt(e.target.value) || 0,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={polyhavenUploading || !polyhavenZipFile}
+                    className="h-8 w-full col-span-2 lg:col-span-1 bg-orange-600 hover:bg-orange-700 text-white text-xs shadow-none"
+                  >
+                    {polyhavenUploading ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
+                        Uploading…
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5 mr-1" />
+                        Add Polyhaven
                       </>
                     )}
                   </Button>
