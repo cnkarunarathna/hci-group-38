@@ -38,6 +38,7 @@ import {
   Variants,
   useMotionValue,
   useTransform,
+  useScroll,
   animate,
   useInView,
 } from "framer-motion";
@@ -99,6 +100,33 @@ const slideInRight: Variants = {
     transition: { duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] },
   },
 };
+
+const quickHighlights = [
+  "Live 2D to 3D sync",
+  "Snap-to-grid precision",
+  "Client-ready previews",
+];
+
+const experienceModes = [
+  {
+    title: "Designer Mode",
+    desc: "Create complete room concepts with precision controls, layering, and instant style exploration.",
+    icon: LayoutTemplate,
+    accent: "from-orange-500/20 to-amber-400/20",
+  },
+  {
+    title: "Presentation Mode",
+    desc: "Switch to cinematic viewing angles and guide clients through each design decision with confidence.",
+    icon: MonitorPlay,
+    accent: "from-blue-500/20 to-cyan-400/20",
+  },
+  {
+    title: "Revision Mode",
+    desc: "Iterate quickly with undo history, variant comparisons, and adaptive layout suggestions.",
+    icon: RotateCcw,
+    accent: "from-emerald-500/20 to-lime-400/20",
+  },
+];
 
 /* --------------- Counter Component --------------- */
 
@@ -169,11 +197,22 @@ function FloatingShape({
 /* --------------- Main Component --------------- */
 
 export default function Home() {
+  const heroRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroVisualY = useTransform(scrollYProgress, [0, 1], [0, 90]);
+  const heroVisualRotate = useTransform(scrollYProgress, [0, 1], [0, -3]);
+
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 font-sans dark:bg-zinc-950 overflow-x-hidden">
       <main className="flex-1">
         {/* ==================== HERO SECTION ==================== */}
-        <section className="relative overflow-hidden bg-white dark:bg-zinc-950 py-20 sm:py-28 lg:py-36">
+        <section
+          ref={heroRef}
+          className="relative overflow-hidden bg-white dark:bg-zinc-950 py-20 sm:py-28 lg:py-36"
+        >
           {/* Animated mesh gradient background */}
           <div className="absolute inset-0 -z-10">
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(251,146,60,0.15),transparent)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(251,146,60,0.08),transparent)]" />
@@ -181,6 +220,17 @@ export default function Home() {
 
             {/* Grid pattern */}
             <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.02)_1px,transparent_1px)] dark:bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-size-[60px_60px]" />
+
+            <motion.div
+              className="absolute -top-20 right-[8%] h-56 w-56 rounded-full bg-orange-400/20 blur-3xl"
+              animate={{ scale: [1, 1.2, 1], opacity: [0.45, 0.25, 0.45] }}
+              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+            />
+            <motion.div
+              className="absolute bottom-10 left-[5%] h-64 w-64 rounded-full bg-amber-300/20 blur-3xl"
+              animate={{ scale: [1.1, 0.95, 1.1], opacity: [0.3, 0.5, 0.3] }}
+              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+            />
           </div>
 
           {/* Floating geometric shapes */}
@@ -254,6 +304,21 @@ export default function Home() {
                   instantly.
                 </motion.p>
 
+                <motion.div
+                  variants={fadeUpVariants}
+                  className="flex flex-wrap gap-2.5"
+                >
+                  {quickHighlights.map((item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center gap-2 rounded-full border border-orange-200/70 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 backdrop-blur-sm dark:border-orange-900/40 dark:bg-zinc-900/80 dark:text-zinc-300"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-orange-500" />
+                      {item}
+                    </span>
+                  ))}
+                </motion.div>
+
                 {/* CTA Buttons */}
                 <motion.div
                   variants={fadeUpVariants}
@@ -315,9 +380,11 @@ export default function Home() {
                   delay: 0.3,
                 }}
                 className="relative"
+                style={{ y: heroVisualY, rotate: heroVisualRotate }}
               >
                 {/* Glow effect */}
                 <div className="absolute -inset-4 rounded-3xl bg-linear-to-tr from-orange-500/20 via-amber-400/10 to-orange-600/20 blur-3xl animate-pulse-slow" />
+                <div className="absolute -inset-2 rounded-[28px] border border-orange-200/50 dark:border-orange-900/30" />
 
                 {/* Main image container */}
                 <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-zinc-900/10 dark:shadow-black/30 border border-zinc-200/50 dark:border-zinc-800/50 bg-white dark:bg-zinc-900 aspect-4/3 group">
@@ -338,6 +405,7 @@ export default function Home() {
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 1.2, duration: 0.8 }}
+                    whileHover={{ y: -4, scale: 1.02 }}
                   >
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-8 h-8 rounded-lg bg-linear-to-br from-orange-500 to-amber-400 flex items-center justify-center">
@@ -364,6 +432,7 @@ export default function Home() {
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 1.5, duration: 0.6 }}
+                  whileHover={{ x: -2, scale: 1.03 }}
                 >
                   <Eye className="h-4 w-4 text-orange-500" />
                   <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
@@ -372,6 +441,53 @@ export default function Home() {
                 </motion.div>
               </motion.div>
             </div>
+          </div>
+        </section>
+
+        {/* ==================== EXPERIENCE MODES ==================== */}
+        <section className="py-14 sm:py-16 bg-white dark:bg-zinc-950 border-y border-zinc-200/70 dark:border-zinc-800/70">
+          <div className="container mx-auto px-4 sm:px-8">
+            <motion.div
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-80px" }}
+              className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5"
+            >
+              {experienceModes.map((mode) => (
+                <motion.div
+                  key={mode.title}
+                  variants={scaleUpVariants}
+                  whileHover={{ y: -6, scale: 1.01 }}
+                  className="relative overflow-hidden rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50/80 dark:bg-zinc-900/50 p-6"
+                >
+                  <div
+                    className={`absolute inset-0 bg-linear-to-br ${mode.accent} opacity-60 pointer-events-none`}
+                  />
+                  <motion.div
+                    className="absolute -left-16 top-0 h-full w-16 bg-white/40 dark:bg-zinc-100/10"
+                    animate={{ x: [-80, 420] }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 3,
+                      ease: "linear",
+                      repeatDelay: 1.8,
+                    }}
+                  />
+                  <div className="relative">
+                    <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 dark:bg-zinc-900/80 border border-white/70 dark:border-zinc-700/70 shadow-sm">
+                      <mode.icon className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                    </div>
+                    <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                      {mode.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      {mode.desc}
+                    </p>
+                  </div>
+                </motion.div>
+              ))}
+            </motion.div>
           </div>
         </section>
 
@@ -413,7 +529,7 @@ export default function Home() {
                 <motion.div
                   key={idx}
                   variants={fadeUpVariants}
-                  className="text-center group"
+                  className="text-center group rounded-2xl border border-zinc-800/80 bg-zinc-900/70 px-4 py-6"
                 >
                   <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-orange-500/10 border border-orange-500/20 mb-4 group-hover:bg-orange-500/20 group-hover:scale-110 transition-all duration-300">
                     <stat.icon className="h-5 w-5 text-orange-400" />
@@ -873,7 +989,7 @@ export default function Home() {
                 },
               ].map((testimonial, idx) => (
                 <motion.div key={idx} variants={scaleUpVariants}>
-                  <Card className="border-0 bg-zinc-50 dark:bg-zinc-900/50 h-full relative group hover:shadow-lg hover:shadow-zinc-900/5 transition-all duration-500">
+                  <Card className="border border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50 dark:bg-zinc-900/50 h-full relative group hover:shadow-xl hover:shadow-zinc-900/10 dark:hover:shadow-black/20 transition-all duration-500 hover:-translate-y-1">
                     <div className="absolute top-0 left-0 right-0 h-[2px] bg-linear-to-r from-orange-500 to-amber-400 opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-t-lg" />
                     <CardContent className="p-8">
                       {/* Stars */}
@@ -956,6 +1072,21 @@ export default function Home() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.05, duration: 0.55 }}
+                    viewport={{ once: true }}
+                    className="mb-5 inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-orange-300"
+                  >
+                    <motion.span
+                      className="h-2 w-2 rounded-full bg-lime-400"
+                      animate={{ scale: [1, 1.35, 1], opacity: [1, 0.55, 1] }}
+                      transition={{ duration: 1.2, repeat: Infinity }}
+                    />
+                    1,200+ designs created this month
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1, duration: 0.6 }}
                     viewport={{ once: true }}
                   >
@@ -1000,8 +1131,18 @@ export default function Home() {
                     <Link href="/register">
                       <Button
                         size="lg"
-                        className="group w-full sm:w-auto bg-linear-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 border-0 text-base font-semibold shadow-xl shadow-orange-900/30 hover:-translate-y-1 transition-all duration-300 px-8"
+                        className="group relative w-full sm:w-auto bg-linear-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600 border-0 text-base font-semibold shadow-xl shadow-orange-900/30 hover:-translate-y-1 transition-all duration-300 px-8 overflow-hidden"
                       >
+                        <motion.span
+                          className="absolute inset-y-0 -left-20 w-16 bg-white/20 blur-sm"
+                          animate={{ x: [-80, 320] }}
+                          transition={{
+                            duration: 2,
+                            repeat: Infinity,
+                            ease: "linear",
+                            repeatDelay: 1,
+                          }}
+                        />
                         Create Designer Account
                         <ChevronRight className="ml-1.5 h-4 w-4 group-hover:translate-x-1 transition-transform" />
                       </Button>
