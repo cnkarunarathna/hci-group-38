@@ -5,6 +5,7 @@ import { Canvas } from "@react-three/fiber";
 import { Environment, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { toProxiedUrl } from "@/utils";
+import { getFloorPlanBounds } from "@/lib/floorplan";
 
 // Pre-load common models so they are ready instantly
 useGLTF.preload("/models/chairModernCushion.glb");
@@ -170,18 +171,53 @@ const StaticFurniture3DItem = ({ item }: { item: any }) => {
 };
 
 export const DesignThumbnail3D = ({ design }: { design: any }) => {
-  if (!design || !design.roomConfig) {
+  if (!design) {
     return <div className="w-full h-full bg-zinc-200 dark:bg-zinc-800" />;
   }
 
-  const {
-    width = 500,
-    length = 500,
-    color = "#ffffff",
-    wallColor = "#cbd5e1",
-    shading = "standard",
-  } = design.roomConfig;
-  const maxSize = Math.max(width, length);
+  // Support both multi-room and legacy single-room formats
+  const isMultiRoom = design.rooms && design.rooms.length > 0;
+
+  let effectiveRooms = [];
+  let maxSize = 500;
+
+  let centerX = 0;
+  let centerY = 0;
+
+  if (isMultiRoom) {
+    effectiveRooms = design.rooms;
+    const bounds = getFloorPlanBounds(effectiveRooms);
+    maxSize = Math.max(bounds.width, bounds.height);
+    centerX = (bounds.minX + bounds.maxX) / 2;
+    centerY = (bounds.minY + bounds.maxY) / 2;
+  } else if (design.roomConfig) {
+    const {
+      width = 500,
+      length = 500,
+      colorScheme = "#ffffff",
+      wallColor = "#cbd5e1",
+      shading = "standard",
+    } = design.roomConfig;
+    effectiveRooms = [
+      {
+        id: "default-room",
+        name: "Room",
+        x: 0,
+        y: 0,
+        width,
+        length,
+        shape: "rectangular" as const,
+        colorScheme,
+        wallColor,
+        shading: shading as "standard" | "flat" | "wireframe",
+      },
+    ];
+    maxSize = Math.max(width, length);
+    centerX = width / 2;
+    centerY = length / 2;
+  } else {
+    return <div className="w-full h-full bg-zinc-200 dark:bg-zinc-800" />;
+  }
 
   return (
     <div className="w-full h-full bg-slate-900 pointer-events-none">
@@ -204,14 +240,21 @@ export const DesignThumbnail3D = ({ design }: { design: any }) => {
         />
 
         <Suspense fallback={null}>
-          <group position={[-width / 2, 0, -length / 2]}>
-            <StaticRoom3D
-              width={width}
-              length={length}
-              floorColor={color}
-              wallColor={wallColor}
-              shading={shading}
-            />
+          {/* Centre the whole scene, matching ReadOnlyVisualizer behaviour */}
+          <group position={[-centerX, 0, -centerY]}>
+            {/* Render rooms at their world-space positions */}
+            {effectiveRooms.map((room: any) => (
+              <group key={room.id} position={[room.x, 0, room.y]}>
+                <StaticRoom3D
+                  width={room.width}
+                  length={room.length}
+                  floorColor={room.colorScheme}
+                  wallColor={room.wallColor}
+                  shading={room.shading}
+                />
+              </group>
+            ))}
+            {/* Furniture positions are in the same world-space */}
             {design.furnitureLayout?.map((item: any) => (
               <StaticFurniture3DItem
                 key={item.id || Math.random()}

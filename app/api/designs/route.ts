@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import dbConnect from "@/lib/mongodb";
 import Design from "@/models/Design";
-import { FurnitureItem } from "@/store/useStore";
+import type { DoorOpening, FurnitureItem, RoomNode } from "@/store/useStore";
 
 export async function GET(req: Request) {
   try {
@@ -67,6 +67,34 @@ export async function POST(req: Request) {
       }),
     );
 
+    const mappedRooms = ((body.rooms as RoomNode[] | undefined) || []).map(
+      (room) => ({
+        id: room.id,
+        name: room.name,
+        x: room.x,
+        y: room.y,
+        width: room.width,
+        length: room.length,
+        shape: room.shape || "rectangular",
+        colorScheme:
+          room.colorScheme || body.roomConfig?.colorScheme || "#ffffff",
+        wallColor: room.wallColor || body.roomConfig?.wallColor || "#f1f5f9",
+        shading: room.shading || body.roomConfig?.shading || "standard",
+      }),
+    );
+
+    const mappedDoors = ((body.doors as DoorOpening[] | undefined) || []).map(
+      (door) => ({
+        id: door.id,
+        roomAId: door.roomAId,
+        roomBId: door.roomBId,
+        orientation: door.orientation,
+        x: door.x,
+        y: door.y,
+        width: door.width,
+      }),
+    );
+
     const newDesign = await Design.create({
       userId: (session.user as any).id,
       name: body.name || "Untitled Room",
@@ -78,6 +106,8 @@ export async function POST(req: Request) {
         wallColor: body.roomConfig?.wallColor || "#f1f5f9",
         shading: body.roomConfig?.shading || "standard",
       },
+      rooms: mappedRooms,
+      doorOpenings: mappedDoors,
       furnitureLayout: mappedFurniture,
       thumbnail: body.thumbnail || "",
       isPublished: body.isPublished || false,
