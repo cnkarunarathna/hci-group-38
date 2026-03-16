@@ -3,18 +3,41 @@
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   ArrowLeft,
+  Check,
   CreditCard,
   ShoppingCart,
   Sparkles,
   Box,
   LayoutGrid,
+  Palette,
+  RotateCcw,
+  Wand2,
+  X,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 import { motion } from "framer-motion";
+import {
+  DoorOpening,
+  FurnitureItem,
+  RoomConfig,
+  RoomNode,
+} from "@/store/useStore";
+
+type DesignResponse = {
+  _id: string;
+  name: string;
+  roomConfig?: RoomConfig;
+  rooms?: RoomNode[];
+  doorOpenings?: DoorOpening[];
+  furnitureLayout: FurnitureItem[];
+  userId?: { name?: string };
+  updatedAt?: string;
+};
 
 const ITEM_PRICES: Record<string, number> = {
   Sofa: 899,
@@ -37,6 +60,75 @@ const fadeUp = {
   },
 };
 
+const ROOM_STYLE_PRESETS = [
+  {
+    id: "airy-gallery",
+    label: "Airy Gallery",
+    floor: "#e7e5e4",
+    wall: "#fafaf9",
+  },
+  {
+    id: "warm-wood",
+    label: "Warm Wood",
+    floor: "#c08457",
+    wall: "#f5efe6",
+  },
+  {
+    id: "urban-contrast",
+    label: "Urban Contrast",
+    floor: "#52525b",
+    wall: "#e4e4e7",
+  },
+  {
+    id: "sage-soft",
+    label: "Soft Sage",
+    floor: "#b8c1a3",
+    wall: "#eef2e6",
+  },
+] as const;
+
+const FURNITURE_COLOR_PRESETS = [
+  { id: "designer", label: "Original", color: null },
+  { id: "linen", label: "Linen", color: "#e7e5e4" },
+  { id: "walnut", label: "Walnut", color: "#7c4a2d" },
+  { id: "charcoal", label: "Charcoal", color: "#3f3f46" },
+  { id: "olive", label: "Olive", color: "#7a8b5a" },
+  { id: "sand", label: "Sand", color: "#d6c3a1" },
+] as const;
+
+function getOriginalRoom(designData: DesignResponse, roomId: string) {
+  return (
+    createInitialRooms(designData).find((room) => room.id === roomId) ?? null
+  );
+}
+
+function getOriginalFurniture(designData: DesignResponse, furnitureId: string) {
+  return (
+    designData.furnitureLayout.find((item) => item.id === furnitureId) ?? null
+  );
+}
+
+function createInitialRooms(designData: DesignResponse): RoomNode[] {
+  if (designData.rooms && designData.rooms.length > 0) {
+    return designData.rooms.map((room) => ({ ...room }));
+  }
+
+  return [
+    {
+      id: "room-1",
+      name: "Room 1",
+      x: 0,
+      y: 0,
+      width: designData.roomConfig?.width || 500,
+      length: designData.roomConfig?.length || 500,
+      shape: designData.roomConfig?.shape || "rectangular",
+      colorScheme: designData.roomConfig?.colorScheme || "#e2e8f0",
+      wallColor: designData.roomConfig?.wallColor || "#f1f5f9",
+      shading: designData.roomConfig?.shading || "standard",
+    },
+  ];
+}
+
 export default function GalleryDesignPage({
   params,
 }: {
@@ -44,13 +136,19 @@ export default function GalleryDesignPage({
 }) {
   const router = useRouter();
   const { data: session } = useSession();
-  const [design, setDesign] = useState<any>(null);
+  const [design, setDesign] = useState<DesignResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [customFurnitureLayout, setCustomFurnitureLayout] = useState<
+    FurnitureItem[]
+  >([]);
+  const [customRooms, setCustomRooms] = useState<RoomNode[]>([]);
 
   // Payhere
   const [payhereHash, setPayhereHash] = useState("");
   const [merchantId, setMerchantId] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [checkoutOrderId, setCheckoutOrderId] = useState("");
+  const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
 
   // Unwrap params using React.use for Next.js 15 compatibility
   const resolvedParams = use(params);
@@ -60,12 +158,42 @@ export default function GalleryDesignPage({
     fetchDesign();
   }, [id]);
 
+  useEffect(() => {
+    if (!isCustomizerOpen) {
+      document.body.style.overflow = "";
+      return;
+    }
+
+    document.body.style.overflow = "hidden";
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsCustomizerOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isCustomizerOpen]);
+
   const fetchDesign = async () => {
     try {
       const res = await fetch(`/api/designs/${id}`);
       if (res.ok) {
-        const data = await res.json();
+        const data: DesignResponse = await res.json();
         setDesign(data);
+        setCustomFurnitureLayout(
+          (data.furnitureLayout || []).map((item) => ({
+            ...item,
+            overrideTextures: item.overrideTextures
+              ? { ...item.overrideTextures }
+              : undefined,
+          })),
+        );
+        setCustomRooms(createInitialRooms(data));
       } else {
         router.push("/marketplace");
       }
@@ -85,6 +213,7 @@ export default function GalleryDesignPage({
 
     setIsProcessing(true);
     const orderId = `ORD-${Date.now()}`;
+    setCheckoutOrderId(orderId);
     const advanceAmount = calculateTotal() * 0.1;
     const amount = advanceAmount.toFixed(2);
 
@@ -99,6 +228,22 @@ export default function GalleryDesignPage({
           amount: advanceAmount,
           currency: "LKR",
           designName: design.name,
+          customizationSnapshot: {
+            baseDesignUpdatedAt: design.updatedAt,
+            roomColors: activeRooms.map((room) => ({
+              roomId: room.id,
+              roomName: room.name,
+              floorColor: room.colorScheme,
+              wallColor: room.wallColor,
+            })),
+            furnitureColors: activeFurnitureLayout.map((item) => ({
+              furnitureId: item.id,
+              type: item.type,
+              color: item.color,
+              textured: item.textured ?? false,
+              texturePresetSlug: item.texturePresetSlug,
+            })),
+          },
         }),
       });
 
@@ -148,9 +293,98 @@ export default function GalleryDesignPage({
       </div>
     );
 
-  const cartItems = design.furnitureLayout.reduce(
-    (acc: any, item: any) => {
-      const existing = acc.find((i: any) => i.type === item.type);
+  const activeFurnitureLayout =
+    customFurnitureLayout.length > 0
+      ? customFurnitureLayout
+      : design.furnitureLayout || [];
+
+  const activeRooms =
+    customRooms.length > 0 ? customRooms : createInitialRooms(design);
+
+  const updateRoomColors = (
+    roomId: string,
+    updates: Pick<RoomNode, "colorScheme" | "wallColor">,
+  ) => {
+    setCustomRooms((prev) =>
+      prev.map((room) => (room.id === roomId ? { ...room, ...updates } : room)),
+    );
+  };
+
+  const updateFurnitureColor = (furnitureId: string, color: string) => {
+    setCustomFurnitureLayout((prev) =>
+      prev.map((item) => (item.id === furnitureId ? { ...item, color } : item)),
+    );
+  };
+
+  const applyRoomPreset = (floorColor: string, wallColor: string) => {
+    setCustomRooms((prev) =>
+      prev.map((room) => ({
+        ...room,
+        colorScheme: floorColor,
+        wallColor,
+      })),
+    );
+  };
+
+  const resetRoom = (roomId: string) => {
+    const original = getOriginalRoom(design, roomId);
+    if (!original) return;
+
+    setCustomRooms((prev) =>
+      prev.map((room) =>
+        room.id === roomId
+          ? {
+              ...room,
+              colorScheme: original.colorScheme,
+              wallColor: original.wallColor,
+            }
+          : room,
+      ),
+    );
+  };
+
+  const resetFurniture = (furnitureId: string) => {
+    const original = getOriginalFurniture(design, furnitureId);
+    if (!original) return;
+
+    setCustomFurnitureLayout((prev) =>
+      prev.map((item) =>
+        item.id === furnitureId ? { ...item, color: original.color } : item,
+      ),
+    );
+  };
+
+  const resetCustomizations = () => {
+    setCustomFurnitureLayout(
+      (design.furnitureLayout || []).map((item) => ({
+        ...item,
+        overrideTextures: item.overrideTextures
+          ? { ...item.overrideTextures }
+          : undefined,
+      })),
+    );
+    setCustomRooms(createInitialRooms(design));
+  };
+
+  const changedFurnitureCount = activeFurnitureLayout.filter((item) => {
+    const original = getOriginalFurniture(design, item.id);
+    return !!original && original.color !== item.color;
+  }).length;
+
+  const changedRoomCount = activeRooms.filter((room) => {
+    const original = getOriginalRoom(design, room.id);
+    return (
+      !!original &&
+      (original.colorScheme !== room.colorScheme ||
+        original.wallColor !== room.wallColor)
+    );
+  }).length;
+
+  const customizedItemsCount = changedFurnitureCount + changedRoomCount;
+
+  const cartItems = activeFurnitureLayout.reduce(
+    (acc: { type: string; quantity: number; price: number }[], item) => {
+      const existing = acc.find((i) => i.type === item.type);
       if (existing) {
         existing.quantity += 1;
       } else {
@@ -162,11 +396,11 @@ export default function GalleryDesignPage({
       }
       return acc;
     },
-    [] as { type: string; quantity: number; price: number }[],
+    [],
   );
 
   const subtotal = cartItems.reduce(
-    (sum: number, item: any) => sum + item.price * item.quantity,
+    (sum, item) => sum + item.price * item.quantity,
     0,
   );
   const tax = subtotal * 0.08;
@@ -227,13 +461,13 @@ export default function GalleryDesignPage({
                 </div>
               </div>
 
-              <div className="relative h-[400px] md:h-[500px] lg:h-[600px] rounded-2xl overflow-hidden bg-slate-900 shadow-2xl shadow-slate-900/20 ring-1 ring-zinc-200 dark:ring-zinc-800 group">
+              <div className="relative h-100 md:h-125 lg:h-150 rounded-2xl overflow-hidden bg-slate-900 shadow-2xl shadow-slate-900/20 ring-1 ring-zinc-200 dark:ring-zinc-800 group">
                 {design?.furnitureLayout ? (
                   <ReadOnlyVisualizer
                     roomConfig={design.roomConfig}
-                    rooms={design.rooms}
+                    rooms={activeRooms}
                     doorOpenings={design.doorOpenings}
-                    furnitureLayout={design.furnitureLayout}
+                    furnitureLayout={activeFurnitureLayout}
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center bg-slate-900 border-2 border-dashed border-slate-700 m-4 rounded-xl">
@@ -242,6 +476,20 @@ export default function GalleryDesignPage({
                     </div>
                   </div>
                 )}
+
+                <div className="absolute left-4 bottom-4 z-20 flex items-center gap-3">
+                  <Button
+                    type="button"
+                    onClick={() => setIsCustomizerOpen(true)}
+                    className="rounded-full bg-white/95 text-zinc-900 hover:bg-white shadow-lg border border-white/70 backdrop-blur-md"
+                  >
+                    <Wand2 className="w-4 h-4" />
+                    Customize This Design
+                  </Button>
+                  <Badge className="rounded-full bg-black/45 text-white border-white/15 backdrop-blur-md px-3 py-1">
+                    {customizedItemsCount} live changes
+                  </Badge>
+                </div>
               </div>
 
               <div className="mt-8 grid grid-cols-2 gap-4">
@@ -264,7 +512,7 @@ export default function GalleryDesignPage({
                     </p>
                   </div>
                   <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
-                    {design.furnitureLayout?.length} Items
+                    {activeFurnitureLayout.length} Items
                   </p>
                 </div>
               </div>
@@ -288,7 +536,7 @@ export default function GalleryDesignPage({
                         Checkout
                       </h2>
                     </div>
-                    <p className="text-sm text-zinc-500 max-w-[200px]">
+                    <p className="text-sm text-zinc-500 max-w-50">
                       Secure your reservation for this blueprint.
                     </p>
                   </div>
@@ -302,8 +550,8 @@ export default function GalleryDesignPage({
                     <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-3 block">
                       Included Furniture
                     </h3>
-                    <div className="max-h-[300px] overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-700">
-                      {cartItems.map((item: any, idx: number) => (
+                    <div className="max-h-75 overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-700">
+                      {cartItems.map((item, idx: number) => (
                         <div
                           key={idx}
                           className="flex justify-between items-center group"
@@ -374,7 +622,7 @@ export default function GalleryDesignPage({
                   <input
                     type="hidden"
                     name="order_id"
-                    value={`ORD-${Date.now()}`}
+                    value={checkoutOrderId}
                   />
                   <input
                     type="hidden"
@@ -431,6 +679,507 @@ export default function GalleryDesignPage({
           </motion.div>
         </div>
       </div>
+
+      {isCustomizerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6">
+          <button
+            type="button"
+            aria-label="Close customization window"
+            onClick={() => setIsCustomizerOpen(false)}
+            className="absolute inset-0 bg-zinc-950/70 backdrop-blur-sm"
+          />
+
+          <div className="relative z-10 w-full max-w-7xl h-[92vh] overflow-hidden rounded-[2rem] border border-white/10 bg-white dark:bg-zinc-950 shadow-2xl shadow-black/30">
+            <div className="grid h-full grid-cols-1 xl:grid-cols-[390px_minmax(0,1fr)]">
+              <aside className="border-b xl:border-b-0 xl:border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/80 backdrop-blur-md overflow-y-auto">
+                <div className="sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/95 dark:bg-zinc-900/95 backdrop-blur-md px-5 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.24em] text-zinc-400 mb-2">
+                        Customization Studio
+                      </p>
+                      <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                        <Palette className="w-5 h-5 text-orange-500" />
+                        Customize This Design
+                      </h2>
+                      <p className="text-sm text-zinc-500 mt-2">
+                        Adjust finishes on the left while reviewing the live 3D
+                        result on the right.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setIsCustomizerOpen(false)}
+                      className="rounded-full"
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Badge variant="outline" className="rounded-full px-3 py-1">
+                      {customizedItemsCount} total changes
+                    </Badge>
+                    <Badge variant="outline" className="rounded-full px-3 py-1">
+                      {changedRoomCount} room updates
+                    </Badge>
+                    <Badge variant="outline" className="rounded-full px-3 py-1">
+                      {changedFurnitureCount} furniture accents
+                    </Badge>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={resetCustomizations}
+                      className="rounded-full"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset All
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setIsCustomizerOpen(false)}
+                      className="rounded-full bg-orange-600 hover:bg-orange-700 text-white"
+                    >
+                      Done
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-6">
+                  <div className="grid grid-cols-1 gap-3">
+                    <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-4">
+                      <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-bold mb-2">
+                        Step 1
+                      </p>
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        Choose a room mood
+                      </p>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        Apply a coordinated preset across the design before
+                        refining individual spaces.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-4">
+                      <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-bold mb-2">
+                        Step 2
+                      </p>
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        Fine-tune surfaces and pieces
+                      </p>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        Use quick chips for speed or color pickers for precise
+                        adjustments.
+                      </p>
+                    </div>
+                  </div>
+
+                  <section className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-950/60 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                      <div>
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                          Quick room presets
+                        </p>
+                        <p className="text-xs text-zinc-500 mt-1">
+                          Apply coordinated floor and wall combinations to all
+                          rooms in one click.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {ROOM_STYLE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            applyRoomPreset(preset.floor, preset.wall)
+                          }
+                          className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3 text-left transition-all hover:border-orange-300 hover:shadow-md"
+                        >
+                          <div className="flex items-center gap-2 mb-3">
+                            <div
+                              className="h-9 flex-1 rounded-xl border border-white/70"
+                              style={{ backgroundColor: preset.floor }}
+                            />
+                            <div
+                              className="h-9 flex-1 rounded-xl border border-white/70"
+                              style={{ backgroundColor: preset.wall }}
+                            />
+                          </div>
+                          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                            {preset.label}
+                          </p>
+                          <p className="text-[11px] text-zinc-500 mt-1">
+                            Floor {preset.floor} · Walls {preset.wall}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                        Room Surfaces
+                      </h3>
+                      <Badge
+                        variant="outline"
+                        className="rounded-full px-3 py-1"
+                      >
+                        {activeRooms.length} rooms
+                      </Badge>
+                    </div>
+                    <div className="space-y-3">
+                      {activeRooms.map((room) => (
+                        <section
+                          key={room.id}
+                          className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800/70 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div>
+                              <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                                {room.name}
+                              </p>
+                              <p className="text-[11px] text-zinc-500 mt-1">
+                                Set a distinct floor and wall mood for this
+                                room.
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => resetRoom(room.id)}
+                              className="rounded-full text-zinc-500"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Reset room
+                            </Button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 mb-4">
+                            <label className="text-xs font-medium text-zinc-500 space-y-1 block">
+                              <span>Floor</span>
+                              <div className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 py-2 bg-zinc-50 dark:bg-zinc-950">
+                                <input
+                                  type="color"
+                                  value={room.colorScheme}
+                                  onChange={(e) =>
+                                    updateRoomColors(room.id, {
+                                      colorScheme: e.target.value,
+                                      wallColor: room.wallColor,
+                                    })
+                                  }
+                                  className="w-10 h-10 rounded-xl cursor-pointer bg-transparent"
+                                />
+                                <div>
+                                  <p className="text-[11px] uppercase tracking-wide text-zinc-400">
+                                    Current floor
+                                  </p>
+                                  <span className="font-mono text-[11px] uppercase text-zinc-600 dark:text-zinc-300">
+                                    {room.colorScheme}
+                                  </span>
+                                </div>
+                              </div>
+                            </label>
+                            <label className="text-xs font-medium text-zinc-500 space-y-1 block">
+                              <span>Walls</span>
+                              <div className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 py-2 bg-zinc-50 dark:bg-zinc-950">
+                                <input
+                                  type="color"
+                                  value={room.wallColor}
+                                  onChange={(e) =>
+                                    updateRoomColors(room.id, {
+                                      colorScheme: room.colorScheme,
+                                      wallColor: e.target.value,
+                                    })
+                                  }
+                                  className="w-10 h-10 rounded-xl cursor-pointer bg-transparent"
+                                />
+                                <div>
+                                  <p className="text-[11px] uppercase tracking-wide text-zinc-400">
+                                    Current wall
+                                  </p>
+                                  <span className="font-mono text-[11px] uppercase text-zinc-600 dark:text-zinc-300">
+                                    {room.wallColor}
+                                  </span>
+                                </div>
+                              </div>
+                            </label>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {ROOM_STYLE_PRESETS.map((preset) => {
+                              const isActive =
+                                room.colorScheme === preset.floor &&
+                                room.wallColor === preset.wall;
+
+                              return (
+                                <button
+                                  key={`${room.id}-${preset.id}`}
+                                  type="button"
+                                  onClick={() =>
+                                    updateRoomColors(room.id, {
+                                      colorScheme: preset.floor,
+                                      wallColor: preset.wall,
+                                    })
+                                  }
+                                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                                    isActive
+                                      ? "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+                                      : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
+                                  }`}
+                                >
+                                  <span
+                                    className="h-3 w-3 rounded-full border border-white/70"
+                                    style={{ backgroundColor: preset.floor }}
+                                  />
+                                  <span
+                                    className="h-3 w-3 rounded-full border border-white/70"
+                                    style={{ backgroundColor: preset.wall }}
+                                  />
+                                  {preset.label}
+                                  {isActive && <Check className="w-3 h-3" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="space-y-3 pb-6">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                        Furniture Colors
+                      </h3>
+                      <Badge
+                        variant="outline"
+                        className="rounded-full px-3 py-1"
+                      >
+                        {changedFurnitureCount} accents changed
+                      </Badge>
+                    </div>
+                    <div className="space-y-3">
+                      {activeFurnitureLayout.map((item, index) => (
+                        <section
+                          key={item.id}
+                          className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800/70 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div>
+                              <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                                {item.type} {index + 1}
+                              </p>
+                              <p className="text-[11px] text-zinc-500">
+                                {item.textured
+                                  ? "Use tint to shift the original texture without losing detail."
+                                  : "Pick a material color for this piece."}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => resetFurniture(item.id)}
+                              className="rounded-full text-zinc-500"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Reset
+                            </Button>
+                          </div>
+
+                          <div className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 py-2 bg-zinc-50 dark:bg-zinc-950 mb-3">
+                            <input
+                              type="color"
+                              value={item.color}
+                              onChange={(e) =>
+                                updateFurnitureColor(item.id, e.target.value)
+                              }
+                              className="w-11 h-11 rounded-xl cursor-pointer bg-transparent"
+                            />
+                            <div className="flex-1">
+                              <p className="text-[11px] uppercase tracking-wide text-zinc-400">
+                                Current accent
+                              </p>
+                              <span className="font-mono text-[11px] uppercase text-zinc-600 dark:text-zinc-300">
+                                {item.color}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            {FURNITURE_COLOR_PRESETS.map((preset) => {
+                              const original = getOriginalFurniture(
+                                design,
+                                item.id,
+                              );
+                              const presetColor =
+                                preset.color ?? original?.color ?? item.color;
+                              const isActive = item.color === presetColor;
+
+                              return (
+                                <button
+                                  key={`${item.id}-${preset.id}`}
+                                  type="button"
+                                  onClick={() =>
+                                    updateFurnitureColor(item.id, presetColor)
+                                  }
+                                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                                    isActive
+                                      ? "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+                                      : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
+                                  }`}
+                                >
+                                  <span
+                                    className="h-3.5 w-3.5 rounded-full border border-white/70"
+                                    style={{ backgroundColor: presetColor }}
+                                  />
+                                  {preset.label}
+                                  {isActive && <Check className="w-3 h-3" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              </aside>
+
+              <section className="flex min-h-0 flex-col bg-[radial-gradient(circle_at_top,rgba(251,146,60,0.12),transparent_35%),linear-gradient(180deg,#18181b_0%,#09090b_100%)]">
+                <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4 text-white">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.22em] text-white/45 font-bold">
+                      Live Preview
+                    </p>
+                    <h3 className="text-lg font-semibold text-white">
+                      3D result updates instantly
+                    </h3>
+                  </div>
+                  <Badge className="rounded-full bg-white/10 text-white border-white/10 px-3 py-1">
+                    Drag to rotate · Scroll to zoom
+                  </Badge>
+                </div>
+
+                <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
+                  <div className="min-h-0 p-4 md:p-5">
+                    <div className="h-full overflow-hidden rounded-[1.5rem] border border-white/10 bg-black/20 shadow-2xl shadow-black/20">
+                      <ReadOnlyVisualizer
+                        roomConfig={design.roomConfig}
+                        rooms={activeRooms}
+                        doorOpenings={design.doorOpenings}
+                        furnitureLayout={activeFurnitureLayout}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="border-t lg:border-t-0 lg:border-l border-white/10 bg-black/10 p-5 text-white/90 overflow-y-auto">
+                    <div className="space-y-5">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.22em] text-white/45 font-bold mb-2">
+                          Design Summary
+                        </p>
+                        <h4 className="text-xl font-semibold text-white">
+                          {design.name}
+                        </h4>
+                        <p className="text-sm text-white/60 mt-2">
+                          Keep the preview open while comparing palettes and
+                          accents before checkout.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold">
+                            Rooms
+                          </p>
+                          <p className="mt-2 text-2xl font-semibold text-white">
+                            {activeRooms.length}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold">
+                            Furniture
+                          </p>
+                          <p className="mt-2 text-2xl font-semibold text-white">
+                            {activeFurnitureLayout.length}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                        <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold mb-3">
+                          Checkout Impact
+                        </p>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-white/60">
+                              Customization changes
+                            </span>
+                            <span className="font-semibold text-white">
+                              {customizedItemsCount}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-white/60">Advance today</span>
+                            <span className="font-semibold text-white">
+                              LKR{" "}
+                              {(calculateTotal() * 0.1).toLocaleString(
+                                undefined,
+                                {
+                                  minimumFractionDigits: 2,
+                                },
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-orange-400/20 bg-orange-500/10 p-4">
+                        <p className="text-sm font-semibold text-orange-100">
+                          Tip
+                        </p>
+                        <p className="mt-2 text-sm text-orange-50/80 leading-relaxed">
+                          Start with presets, then only tweak the pieces that
+                          need contrast. It keeps the palette more consistent.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col gap-3 pt-2">
+                        <Button
+                          type="button"
+                          onClick={() => setIsCustomizerOpen(false)}
+                          className="w-full rounded-xl bg-white text-zinc-950 hover:bg-zinc-100"
+                        >
+                          Save And Return
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={resetCustomizations}
+                          className="w-full rounded-xl text-white hover:bg-white/10"
+                        >
+                          Reset All Customizations
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

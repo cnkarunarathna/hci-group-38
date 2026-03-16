@@ -35,6 +35,26 @@ const OrderSchema = new mongoose.Schema(
     designName: {
       type: String,
     },
+    customizationSnapshot: {
+      baseDesignUpdatedAt: { type: String },
+      roomColors: [
+        {
+          roomId: { type: String },
+          roomName: { type: String },
+          floorColor: { type: String },
+          wallColor: { type: String },
+        },
+      ],
+      furnitureColors: [
+        {
+          furnitureId: { type: String },
+          type: { type: String },
+          color: { type: String },
+          textured: { type: Boolean },
+          texturePresetSlug: { type: String },
+        },
+      ],
+    },
   },
   { timestamps: true },
 );

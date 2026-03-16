@@ -45,6 +45,7 @@ export async function POST(req: Request) {
       currency: body.currency || "LKR",
       status: "pending",
       designName: body.designName,
+      customizationSnapshot: body.customizationSnapshot || undefined,
     });
 
     return NextResponse.json(order, { status: 201 });
