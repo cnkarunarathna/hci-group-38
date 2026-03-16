@@ -8,6 +8,8 @@ Modern room-planning platform for creating 2D layouts, previewing them in 3D, pu
 [![MongoDB](https://img.shields.io/badge/Database-MongoDB-47a248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Three.js](https://img.shields.io/badge/3D-Three.js-000000?logo=three.js)](https://threejs.org/)
 
+> **Note:** For a detailed breakdown of the final implemented features, algorithms, and technical architecture, please refer to the [Final Implementation Document](FINAL_IMPLEMENTATION.md).
+
 ## Why this project
 
 This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 2025-26) focuses on:
