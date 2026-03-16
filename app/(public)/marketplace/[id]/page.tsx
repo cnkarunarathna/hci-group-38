@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useMemo, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -112,6 +112,27 @@ const PREVIEW_MODES = [
   { id: "split", label: "Compare", icon: Columns3 },
 ] as const;
 
+const CUSTOMIZER_SECTION_COPY = {
+  presets: {
+    eyebrow: "Palette Direction",
+    title: "Build a cohesive mood fast",
+    description:
+      "Start with full-room palettes and bulk furniture accents before refining individual elements.",
+  },
+  rooms: {
+    eyebrow: "Surface Finishes",
+    title: "Tune each room intentionally",
+    description:
+      "Adjust floor and wall colors per room while keeping the overall composition balanced.",
+  },
+  furniture: {
+    eyebrow: "Accent Styling",
+    title: "Shape the furniture personality",
+    description:
+      "Use grouped or per-item accents to create contrast, warmth, or a cleaner monochrome look.",
+  },
+} as const;
+
 function getOriginalRoom(designData: DesignResponse, roomId: string) {
   return (
     createInitialRooms(designData).find((room) => room.id === roomId) ?? null
@@ -200,6 +221,21 @@ export default function GalleryDesignPage({
       window.removeEventListener("keydown", handleEscape);
     };
   }, [isCustomizerOpen]);
+
+  const paletteSwatches = useMemo(() => {
+    if (!design) return [];
+    const layout =
+      customFurnitureLayout.length > 0
+        ? customFurnitureLayout
+        : design.furnitureLayout || [];
+    const rooms =
+      customRooms.length > 0 ? customRooms : createInitialRooms(design);
+    const orderedColors = [
+      ...rooms.flatMap((room) => [room.colorScheme, room.wallColor]),
+      ...layout.map((item) => item.color),
+    ].filter(Boolean);
+    return Array.from(new Set(orderedColors)).slice(0, 10);
+  }, [design, customFurnitureLayout, customRooms]);
 
   const fetchDesign = async () => {
     try {
@@ -481,6 +517,8 @@ export default function GalleryDesignPage({
       >,
     ),
   );
+
+  const activeSectionCopy = CUSTOMIZER_SECTION_COPY[activeCustomizerSection];
 
   const cartItems = activeFurnitureLayout.reduce(
     (acc: { type: string; quantity: number; price: number }[], item) => {
@@ -795,7 +833,7 @@ export default function GalleryDesignPage({
 
           <div className="relative z-10 w-full max-w-7xl h-[92vh] overflow-hidden rounded-[2rem] border border-white/10 bg-white dark:bg-zinc-950 shadow-2xl shadow-black/30">
             <div className="grid h-full grid-cols-1 xl:grid-cols-[390px_minmax(0,1fr)]">
-              <aside className="border-b xl:border-b-0 xl:border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/80 backdrop-blur-md overflow-y-auto">
+              <aside className="border-b xl:border-b-0 xl:border-r border-zinc-200 dark:border-zinc-800 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(250,250,249,0.94)_45%,rgba(244,244,245,0.9)_100%)] dark:bg-[linear-gradient(180deg,rgba(24,24,27,0.98)_0%,rgba(24,24,27,0.94)_40%,rgba(17,24,39,0.96)_100%)] backdrop-blur-md overflow-y-auto">
                 <div className="sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/95 dark:bg-zinc-900/95 backdrop-blur-md px-5 py-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -823,41 +861,69 @@ export default function GalleryDesignPage({
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
+                    <Badge
+                      variant="outline"
+                      className="rounded-full px-3 py-1 bg-white/80 dark:bg-zinc-900/80"
+                    >
                       {customizedItemsCount} total changes
                     </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
+                    <Badge
+                      variant="outline"
+                      className="rounded-full px-3 py-1 bg-white/80 dark:bg-zinc-900/80"
+                    >
                       {changedRoomCount} room updates
                     </Badge>
-                    <Badge variant="outline" className="rounded-full px-3 py-1">
+                    <Badge
+                      variant="outline"
+                      className="rounded-full px-3 py-1 bg-white/80 dark:bg-zinc-900/80"
+                    >
                       {changedFurnitureCount} furniture accents
                     </Badge>
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={resetCustomizations}
-                      className="rounded-full"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reset All
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setIsCustomizerOpen(false)}
-                      className="rounded-full bg-orange-600 hover:bg-orange-700 text-white"
-                    >
-                      Done
-                    </Button>
                   </div>
                 </div>
 
                 <div className="p-5 space-y-6">
-                  <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-2 flex flex-wrap gap-2">
+                  <div className="relative overflow-hidden rounded-[1.75rem] border border-orange-200/60 dark:border-orange-500/15 bg-[linear-gradient(135deg,#fff7ed_0%,#ffedd5_28%,#ffffff_100%)] dark:bg-[linear-gradient(135deg,rgba(251,146,60,0.16)_0%,rgba(39,39,42,0.96)_42%,rgba(9,9,11,1)_100%)] p-5 shadow-lg shadow-orange-500/10">
+                    <div className="absolute right-0 top-0 h-28 w-28 rounded-full bg-orange-300/20 blur-3xl" />
+                    <div className="relative">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-orange-500/80 dark:text-orange-300/80 mb-2">
+                        {activeSectionCopy.eyebrow}
+                      </p>
+                      <h3 className="text-lg font-semibold text-zinc-950 dark:text-white max-w-xs leading-tight">
+                        {activeSectionCopy.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300/80 leading-relaxed max-w-sm">
+                        {activeSectionCopy.description}
+                      </p>
+
+                      <div className="mt-5 flex items-end justify-between gap-4">
+                        <div>
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-400 dark:text-white/35 font-bold mb-2">
+                            Active palette
+                          </p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {paletteSwatches.slice(0, 6).map((color, index) => (
+                              <span
+                                key={`${color}-${index}`}
+                                className="h-7 w-7 rounded-full border-2 border-white/80 shadow-sm"
+                                style={{ backgroundColor: color }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-400 dark:text-white/35 font-bold">
+                            Designer
+                          </p>
+                          <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-white">
+                            {design.userId?.name || "Unknown"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-2 grid grid-cols-3 gap-2 shadow-sm">
                     {CUSTOMIZER_SECTIONS.map((section) => {
                       const Icon = section.icon;
                       const active = activeCustomizerSection === section.id;
@@ -867,42 +933,53 @@ export default function GalleryDesignPage({
                           key={section.id}
                           type="button"
                           onClick={() => setActiveCustomizerSection(section.id)}
-                          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                          className={`rounded-xl px-3 py-3 text-left transition-all ${
                             active
-                              ? "bg-orange-600 text-white shadow-md shadow-orange-600/20"
+                              ? "bg-orange-600 text-white shadow-lg shadow-orange-600/20 -translate-y-0.5"
                               : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                           }`}
                         >
-                          <Icon className="w-4 h-4" />
-                          {section.label}
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <Icon className="w-4 h-4" />
+                            <span className="text-sm font-semibold">
+                              {section.label}
+                            </span>
+                          </div>
+                          <p
+                            className={`text-[11px] leading-relaxed ${active ? "text-white/80" : "text-zinc-400 dark:text-zinc-500"}`}
+                          >
+                            {section.id === "presets"
+                              ? "Fast direction"
+                              : section.id === "rooms"
+                                ? "Surface control"
+                                : "Accent styling"}
+                          </p>
                         </button>
                       );
                     })}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3">
-                    <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-4 shadow-sm">
                       <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-bold mb-2">
                         Step 1
                       </p>
                       <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        Choose a room mood
+                        Set the direction
                       </p>
-                      <p className="text-xs text-zinc-500 mt-1">
-                        Apply a coordinated preset across the design before
-                        refining individual spaces.
+                      <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                        Start broad with room palettes and grouped accents.
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-4">
+                    <div className="rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70 bg-white/90 dark:bg-zinc-950/70 p-4 shadow-sm">
                       <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400 font-bold mb-2">
                         Step 2
                       </p>
                       <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                        Fine-tune surfaces and pieces
+                        Refine details
                       </p>
-                      <p className="text-xs text-zinc-500 mt-1">
-                        Use quick chips for speed or color pickers for precise
-                        adjustments.
+                      <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+                        Fine-tune rooms and individual furniture for contrast.
                       </p>
                     </div>
                   </div>
@@ -1288,36 +1365,63 @@ export default function GalleryDesignPage({
                   </Badge>
                 </div>
 
-                <div className="px-5 pt-4 flex flex-wrap items-center justify-between gap-3 text-white">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.2em] text-white/45 font-bold mb-1">
-                      Preview Mode
-                    </p>
-                    <p className="text-sm text-white/60">
-                      Switch between the original design, your changes, or a
-                      side-by-side comparison.
-                    </p>
+                <div className="px-5 pt-4 space-y-4 text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.2em] text-white/45 font-bold mb-1">
+                        Preview Mode
+                      </p>
+                      <p className="text-sm text-white/60">
+                        Switch between the original design, your changes, or a
+                        side-by-side comparison.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-2 flex flex-wrap gap-2">
+                      {PREVIEW_MODES.map((mode) => {
+                        const Icon = mode.icon;
+                        const active = previewMode === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => setPreviewMode(mode.id)}
+                            className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                              active
+                                ? "bg-white text-zinc-950 shadow-md"
+                                : "text-white/75 hover:bg-white/10"
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                            {mode.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-2 flex flex-wrap gap-2">
-                    {PREVIEW_MODES.map((mode) => {
-                      const Icon = mode.icon;
-                      const active = previewMode === mode.id;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => setPreviewMode(mode.id)}
-                          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                            active
-                              ? "bg-white text-zinc-950"
-                              : "text-white/75 hover:bg-white/10"
-                          }`}
-                        >
-                          <Icon className="w-4 h-4" />
-                          {mode.label}
-                        </button>
-                      );
-                    })}
+
+                  <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold mb-2">
+                        Active palette ribbon
+                      </p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {paletteSwatches.map((color, index) => (
+                          <span
+                            key={`${color}-${index}`}
+                            className="h-6 w-6 rounded-full border border-white/20 shadow-sm"
+                            style={{ backgroundColor: color }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold">
+                        Current focus
+                      </p>
+                      <p className="mt-2 text-sm font-semibold text-white">
+                        {activeSectionCopy.title}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -1532,22 +1636,27 @@ export default function GalleryDesignPage({
                         </p>
                       </div>
 
-                      <div className="flex flex-col gap-3 pt-2">
-                        <Button
-                          type="button"
-                          onClick={() => setIsCustomizerOpen(false)}
-                          className="w-full rounded-xl bg-white text-zinc-950 hover:bg-zinc-100"
-                        >
-                          Save And Return
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={resetCustomizations}
-                          className="w-full rounded-xl text-white hover:bg-white/10"
-                        >
-                          Reset All Customizations
-                        </Button>
+                      <div className="rounded-[1.75rem] border border-white/10 bg-white/6 p-4 backdrop-blur-sm">
+                        <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold mb-3">
+                          Studio Actions
+                        </p>
+                        <div className="flex flex-col gap-3">
+                          <Button
+                            type="button"
+                            onClick={() => setIsCustomizerOpen(false)}
+                            className="w-full rounded-xl bg-white text-zinc-950 hover:bg-zinc-100 shadow-lg shadow-black/10"
+                          >
+                            Save And Return
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={resetCustomizations}
+                            className="w-full rounded-xl text-white hover:bg-white/10 border border-white/10"
+                          >
+                            Reset All Customizations
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </div>
