@@ -23,6 +23,16 @@ function getRoomClipPath(room: RoomNode) {
     : "none";
 }
 
+type ContextMenuState = {
+  x: number;
+  y: number;
+  maxHeight: number;
+  target:
+    | { kind: "canvas" }
+    | { kind: "room"; roomId: string }
+    | { kind: "item"; itemId: string };
+};
+
 export const EditorCanvas = () => {
   const {
     rooms,
@@ -30,12 +40,19 @@ export const EditorCanvas = () => {
     furnitureLayout,
     activeItem,
     activeRoomId,
+    history,
+    historyIndex,
     setActiveItem,
     setActiveRoom,
     updateFurniture,
+    updateRoom,
+    addFurniture,
+    addAdjacentRoom,
     removeFurniture,
     removeRoom,
     setRoomConfig,
+    undo,
+    redo,
     canvasZoom: zoom,
     setCanvasZoom: setZoom,
     canvasPan: pan,
@@ -70,6 +87,7 @@ export const EditorCanvas = () => {
     width: 0,
     length: 0,
   });
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   const floorBounds = useMemo(() => getFloorPlanBounds(rooms), [rooms]);
   const activeRoom =
@@ -77,6 +95,10 @@ export const EditorCanvas = () => {
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
+      if ((e.target as HTMLElement)?.closest('[data-context-menu="true"]')) {
+        return;
+      }
+
       e.preventDefault();
 
       const zoomSensitivity = 0.005;
@@ -99,7 +121,226 @@ export const EditorCanvas = () => {
     };
   }, [handleWheel]);
 
+  useEffect(() => {
+    if (!contextMenu) {
+      return;
+    }
+
+    const handleClose = () => setContextMenu(null);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setContextMenu(null);
+      }
+    };
+
+    window.addEventListener("pointerdown", handleClose);
+    window.addEventListener("resize", handleClose);
+    window.addEventListener("blur", handleClose);
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("pointerdown", handleClose);
+      window.removeEventListener("resize", handleClose);
+      window.removeEventListener("blur", handleClose);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [contextMenu]);
+
+  const openContextMenu = (
+    e: React.MouseEvent,
+    target: ContextMenuState["target"],
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) {
+      return;
+    }
+
+    const menuWidth = 240;
+    const preferredMenuHeight = 520;
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    const maxX = Math.max(8, rect.width - menuWidth - 8);
+
+    const spaceAbove = Math.max(0, rawY - 8);
+    const spaceBelow = Math.max(0, rect.height - rawY - 8);
+    const useBelow =
+      spaceBelow >= preferredMenuHeight || spaceBelow >= spaceAbove;
+    const availableHeight = useBelow ? spaceBelow : spaceAbove;
+    const maxHeight = Math.max(
+      180,
+      Math.min(preferredMenuHeight, availableHeight),
+    );
+
+    const idealY = useBelow ? rawY : rawY - maxHeight;
+    const maxY = Math.max(8, rect.height - maxHeight - 8);
+
+    setContextMenu({
+      x: Math.min(Math.max(8, rawX), maxX),
+      y: Math.min(Math.max(8, idealY), maxY),
+      maxHeight,
+      target,
+    });
+  };
+
+  const rotateItemBy = (itemId: string, degrees: number) => {
+    const item = furnitureLayout.find((candidate) => candidate.id === itemId);
+    if (!item) {
+      return;
+    }
+
+    let nextRotation = (item.rotation + degrees) % 360;
+    if (nextRotation < 0) {
+      nextRotation += 360;
+    }
+    updateFurniture(itemId, { rotation: nextRotation });
+  };
+
+  const duplicateItem = (itemId: string) => {
+    const source = furnitureLayout.find((candidate) => candidate.id === itemId);
+    if (!source) {
+      return;
+    }
+
+    const containingRoomId = getContainingRoomId(source, rooms);
+    const { x, y } = clampItemToRooms(
+      source.x + 30,
+      source.y + 30,
+      source,
+      rooms,
+      containingRoomId ?? undefined,
+    );
+
+    addFurniture({
+      ...source,
+      x,
+      y,
+    });
+  };
+
+  const nudgeItem = (itemId: string, deltaX: number, deltaY: number) => {
+    const source = furnitureLayout.find((candidate) => candidate.id === itemId);
+    if (!source) {
+      return;
+    }
+
+    const containingRoomId = getContainingRoomId(source, rooms);
+    const { x, y } = clampItemToRooms(
+      source.x + deltaX,
+      source.y + deltaY,
+      source,
+      rooms,
+      containingRoomId ?? undefined,
+    );
+
+    updateFurniture(itemId, { x, y });
+  };
+
+  const scaleItemBy = (itemId: string, factor: number) => {
+    const source = furnitureLayout.find((candidate) => candidate.id === itemId);
+    if (!source) {
+      return;
+    }
+
+    updateFurniture(itemId, {
+      scale: Math.min(3, Math.max(0.25, source.scale * factor)),
+    });
+  };
+
+  const centerItemInRoom = (itemId: string) => {
+    const source = furnitureLayout.find((candidate) => candidate.id === itemId);
+    if (!source) {
+      return;
+    }
+
+    const roomId = getContainingRoomId(source, rooms);
+    const room = roomId
+      ? rooms.find((candidate) => candidate.id === roomId)
+      : activeRoom;
+    if (!room) {
+      return;
+    }
+
+    const { x, y } = clampItemToRooms(
+      room.x + room.width / 2,
+      room.y + room.length / 2,
+      source,
+      rooms,
+      room.id,
+    );
+
+    updateFurniture(itemId, { x, y });
+    setActiveRoom(room.id);
+  };
+
+  const addRoomNextTo = (
+    roomId: string,
+    side: "left" | "right" | "top" | "bottom",
+  ) => {
+    setActiveRoom(roomId);
+    addAdjacentRoom(side);
+  };
+
+  const resizeRoomBy = (roomId: string, factor: number) => {
+    const room = rooms.find((candidate) => candidate.id === roomId);
+    if (!room) {
+      return;
+    }
+
+    updateRoom(roomId, {
+      width: Math.max(100, room.width * factor),
+      length: Math.max(100, room.length * factor),
+    });
+  };
+
+  const fitViewToFloorPlan = () => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+
+    const rect = container.getBoundingClientRect();
+    const padding = 80;
+    const fitZoom = Math.min(
+      (rect.width - padding) / Math.max(1, floorBounds.width),
+      (rect.height - padding) / Math.max(1, floorBounds.height),
+    );
+
+    setZoom(Math.min(5, Math.max(0.1, fitZoom)));
+    setPan({ x: 0, y: 0 });
+  };
+
+  const centerViewOnRoom = (roomId: string) => {
+    const room = rooms.find((candidate) => candidate.id === roomId);
+    if (!room) {
+      return;
+    }
+
+    const roomCenterX = room.x - floorBounds.minX + room.width / 2;
+    const roomCenterY = room.y - floorBounds.minY + room.length / 2;
+    const floorCenterX = floorBounds.width / 2;
+    const floorCenterY = floorBounds.height / 2;
+
+    setPan({
+      x: -(roomCenterX - floorCenterX) * zoom,
+      y: -(roomCenterY - floorCenterY) * zoom,
+    });
+    setActiveRoom(roomId);
+  };
+
+  const handleContextAction = (action: () => void) => {
+    action();
+    setContextMenu(null);
+  };
+
   const handleContainerPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) {
+      return;
+    }
+
+    setContextMenu(null);
     if (
       e.target === e.currentTarget ||
       (e.target as HTMLElement).getAttribute("data-canvas-bg")
@@ -134,7 +375,12 @@ export const EditorCanvas = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent, item: FurnitureItem) => {
+    if (e.button !== 0) {
+      return;
+    }
+
     e.stopPropagation();
+    setContextMenu(null);
     setActiveItem(item.id);
     setActiveRoom(getContainingRoomId(item, rooms));
     setIsDragging(true);
@@ -153,6 +399,10 @@ export const EditorCanvas = () => {
     e: React.PointerEvent,
     item: FurnitureItem,
   ) => {
+    if (e.button !== 0) {
+      return;
+    }
+
     e.stopPropagation();
     setActiveItem(item.id);
     setIsRotating(true);
@@ -180,7 +430,12 @@ export const EditorCanvas = () => {
       return;
     }
 
+    if (e.button !== 0) {
+      return;
+    }
+
     e.stopPropagation();
+    setContextMenu(null);
     setIsResizingRoom(true);
     setRoomResizeStart({ x: e.clientX, y: e.clientY });
     setInitialRoomSize({ width: activeRoom.width, length: activeRoom.length });
@@ -259,11 +514,20 @@ export const EditorCanvas = () => {
     }
   };
 
+  const itemMenuTarget =
+    contextMenu?.target.kind === "item" ? contextMenu.target : null;
+  const roomMenuTarget =
+    contextMenu?.target.kind === "room" ? contextMenu.target : null;
+  const isCanvasMenu = contextMenu?.target.kind === "canvas";
+  const canUndo = historyIndex >= 0;
+  const canRedo = historyIndex < history.length - 1;
+
   return (
     <div
       ref={containerRef}
       className={`relative w-full h-full overflow-hidden border border-slate-300 rounded shadow-inner flex items-center justify-center ${isPanning ? "cursor-grabbing" : "cursor-grab"} bg-slate-100/50 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] bg-size-[24px_24px]`}
       onPointerDown={handleContainerPointerDown}
+      onContextMenu={(e) => openContextMenu(e, { kind: "canvas" })}
       onPointerMove={(e) => {
         handleContainerPointerMove(e);
         handlePointerMove(e);
@@ -343,8 +607,17 @@ export const EditorCanvas = () => {
                     : `2px solid ${room.wallColor}`,
                 }}
                 onPointerDown={(e) => {
+                  if (e.button !== 0) {
+                    return;
+                  }
+
                   e.stopPropagation();
+                  setContextMenu(null);
                   setActiveRoom(room.id);
+                }}
+                onContextMenu={(e) => {
+                  setActiveRoom(room.id);
+                  openContextMenu(e, { kind: "room", roomId: room.id });
                 }}
               >
                 <div className="absolute top-2 left-2 px-2 py-1 rounded bg-white/80 border border-slate-200 text-[10px] font-semibold uppercase tracking-wide text-slate-600 shadow-sm">
@@ -412,6 +685,11 @@ export const EditorCanvas = () => {
                       : "8px",
                 }}
                 onPointerDown={(e) => handlePointerDown(e, item)}
+                onContextMenu={(e) => {
+                  setActiveItem(item.id);
+                  setActiveRoom(getContainingRoomId(item, rooms));
+                  openContextMenu(e, { kind: "item", itemId: item.id });
+                }}
               >
                 {isActive && (
                   <>
@@ -530,6 +808,365 @@ export const EditorCanvas = () => {
           )}
         </div>
       </div>
+
+      {contextMenu && (
+        <div
+          data-context-menu="true"
+          className="absolute z-50 min-w-55 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white/95 shadow-xl backdrop-blur p-1"
+          style={{
+            left: contextMenu.x,
+            top: contextMenu.y,
+            maxHeight: `${contextMenu.maxHeight}px`,
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {itemMenuTarget && (
+            <>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    setActiveItem(itemMenuTarget.itemId),
+                  )
+                }
+              >
+                Select item
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    rotateItemBy(itemMenuTarget.itemId, 15),
+                  )
+                }
+              >
+                Rotate 15° clockwise
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    rotateItemBy(itemMenuTarget.itemId, -15),
+                  )
+                }
+              >
+                Rotate 15° counter-clockwise
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    updateFurniture(itemMenuTarget.itemId, { rotation: 0 }),
+                  )
+                }
+              >
+                Reset rotation
+              </button>
+              <div className="my-1 h-px bg-slate-200" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    nudgeItem(itemMenuTarget.itemId, 0, -10),
+                  )
+                }
+              >
+                Nudge up
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    nudgeItem(itemMenuTarget.itemId, 0, 10),
+                  )
+                }
+              >
+                Nudge down
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    nudgeItem(itemMenuTarget.itemId, -10, 0),
+                  )
+                }
+              >
+                Nudge left
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    nudgeItem(itemMenuTarget.itemId, 10, 0),
+                  )
+                }
+              >
+                Nudge right
+              </button>
+              <div className="my-1 h-px bg-slate-200" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    scaleItemBy(itemMenuTarget.itemId, 1.1),
+                  )
+                }
+              >
+                Scale up 10%
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    scaleItemBy(itemMenuTarget.itemId, 0.9),
+                  )
+                }
+              >
+                Scale down 10%
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    centerItemInRoom(itemMenuTarget.itemId),
+                  )
+                }
+              >
+                Center item in room
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    duplicateItem(itemMenuTarget.itemId),
+                  )
+                }
+              >
+                Duplicate item
+              </button>
+              <div className="my-1 h-px bg-slate-200" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded"
+                onClick={() =>
+                  handleContextAction(() => {
+                    removeFurniture(itemMenuTarget.itemId);
+                    setActiveItem(null);
+                  })
+                }
+              >
+                Delete item
+              </button>
+            </>
+          )}
+
+          {roomMenuTarget && (
+            <>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    setActiveRoom(roomMenuTarget.roomId),
+                  )
+                }
+              >
+                Select room
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    centerViewOnRoom(roomMenuTarget.roomId),
+                  )
+                }
+              >
+                Center view on room
+              </button>
+              <div className="my-1 h-px bg-slate-200" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    resizeRoomBy(roomMenuTarget.roomId, 1.1),
+                  )
+                }
+              >
+                Increase room size 10%
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    resizeRoomBy(roomMenuTarget.roomId, 0.9),
+                  )
+                }
+              >
+                Decrease room size 10%
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() => {
+                    const room = rooms.find(
+                      (candidate) => candidate.id === roomMenuTarget.roomId,
+                    );
+                    if (!room) {
+                      return;
+                    }
+                    const squareSize = Math.max(room.width, room.length);
+                    updateRoom(roomMenuTarget.roomId, {
+                      width: squareSize,
+                      length: squareSize,
+                    });
+                  })
+                }
+              >
+                Make room square
+              </button>
+              <div className="my-1 h-px bg-slate-200" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    addRoomNextTo(roomMenuTarget.roomId, "left"),
+                  )
+                }
+              >
+                Add adjacent room to left
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    addRoomNextTo(roomMenuTarget.roomId, "right"),
+                  )
+                }
+              >
+                Add adjacent room to right
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    addRoomNextTo(roomMenuTarget.roomId, "top"),
+                  )
+                }
+              >
+                Add adjacent room above
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    addRoomNextTo(roomMenuTarget.roomId, "bottom"),
+                  )
+                }
+              >
+                Add adjacent room below
+              </button>
+              {rooms.length > 1 && (
+                <>
+                  <div className="my-1 h-px bg-slate-200" />
+                  <button
+                    className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded"
+                    onClick={() =>
+                      handleContextAction(() =>
+                        removeRoom(roomMenuTarget.roomId),
+                      )
+                    }
+                  >
+                    Delete room
+                  </button>
+                </>
+              )}
+            </>
+          )}
+
+          {isCanvasMenu && (
+            <>
+              <button
+                className={`w-full text-left px-3 py-2 text-sm rounded ${canUndo ? "text-slate-700 hover:bg-slate-100" : "text-slate-400 cursor-not-allowed"}`}
+                onClick={() => canUndo && handleContextAction(undo)}
+                disabled={!canUndo}
+              >
+                Undo
+              </button>
+              <button
+                className={`w-full text-left px-3 py-2 text-sm rounded ${canRedo ? "text-slate-700 hover:bg-slate-100" : "text-slate-400 cursor-not-allowed"}`}
+                onClick={() => canRedo && handleContextAction(redo)}
+                disabled={!canRedo}
+              >
+                Redo
+              </button>
+              <div className="my-1 h-px bg-slate-200" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() => {
+                    setActiveItem(null);
+                    setActiveRoom(null);
+                  })
+                }
+              >
+                Clear selection
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    setZoom((value) => Math.min(5, value + 0.2)),
+                  )
+                }
+              >
+                Zoom in
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() =>
+                    setZoom((value) => Math.max(0.1, value - 0.2)),
+                  )
+                }
+              >
+                Zoom out
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() => handleContextAction(fitViewToFloorPlan)}
+              >
+                Fit all rooms in view
+              </button>
+              <button
+                className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded"
+                onClick={() =>
+                  handleContextAction(() => {
+                    setZoom(1);
+                    setPan({ x: 0, y: 0 });
+                  })
+                }
+              >
+                Reset view
+              </button>
+              {activeItem && (
+                <>
+                  <div className="my-1 h-px bg-slate-200" />
+                  <button
+                    className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded"
+                    onClick={() =>
+                      handleContextAction(() => {
+                        removeFurniture(activeItem);
+                        setActiveItem(null);
+                      })
+                    }
+                  >
+                    Delete selected item
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 };
