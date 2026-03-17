@@ -17,6 +17,24 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Sofa, Loader2, Eye, EyeOff, Check, X } from "lucide-react";
+import { toast } from "sonner";
+
+async function getApiMessage(response: Response, fallback: string) {
+  try {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+      const data = (await response.json()) as { message?: string };
+      if (typeof data.message === "string" && data.message.trim()) {
+        return data.message;
+      }
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -24,59 +42,83 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const passwordRequirements = [
     { label: "At least 8 characters", valid: password.length >= 8 },
     { label: "Contains a number", valid: /\d/.test(password) },
-    { label: "Contains a special character", valid: /[!@#$%^&*(),.?":{}|<>]/.test(password) },
-    { label: "Contains uppercase & lowercase", valid: /[a-z]/.test(password) && /[A-Z]/.test(password) },
+    {
+      label: "Contains a special character",
+      valid: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    },
+    {
+      label: "Contains uppercase & lowercase",
+      valid: /[a-z]/.test(password) && /[A-Z]/.test(password),
+    },
   ];
 
   const isPasswordValid = passwordRequirements.every((req) => req.valid);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
+    const toastId = "auth-register";
 
     try {
-      if (!name.trim()) {
-        setError("Please enter your full name.");
-        setLoading(false);
+      const trimmedName = name.trim();
+      const trimmedEmail = email.trim();
+
+      if (!trimmedName) {
+        toast.error("Please enter your full name.", { id: toastId });
         return;
       }
 
-      if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
-        setError("Please enter a valid email address.");
-        setLoading(false);
+      if (!trimmedEmail || !/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
+        toast.error("Please enter a valid email address.", { id: toastId });
         return;
       }
 
       if (!isPasswordValid) {
-        setError("Please ensure your password meets all requirements.");
-        setLoading(false);
+        toast.error("Please ensure your password meets all requirements.", {
+          id: toastId,
+        });
         return;
       }
+
+      toast.loading("Creating account...", { id: toastId });
 
       const res = await fetch("/api/users", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          password,
+        }),
       });
 
       if (res.ok) {
-        router.push("/login?success=Account created");
+        toast.dismiss(toastId);
+        router.push(
+          "/login?success=" +
+            encodeURIComponent("Account created successfully. Please sign in."),
+        );
       } else {
-        const data = await res.json();
-        setError(data.message || "Something went wrong");
-        setLoading(false);
+        throw new Error(
+          await getApiMessage(
+            res,
+            "An error occurred while creating your account.",
+          ),
+        );
       }
     } catch (err) {
-      setError("An error occurred. Please try again.");
+      toast.error(
+        (err as Error).message || "An error occurred. Please try again.",
+        { id: toastId },
+      );
+    } finally {
       setLoading(false);
     }
   };
@@ -138,15 +180,6 @@ export default function RegisterPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/20 p-4 text-sm font-medium text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50"
-                >
-                  {error}
-                </motion.div>
-              )}
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-2">
                   <Label
@@ -214,16 +247,24 @@ export default function RegisterPage() {
                   {/* Password requirements visual indicators */}
                   {password && (
                     <div className="mt-3 space-y-2 rounded-md bg-zinc-100 dark:bg-zinc-900/50 p-3 text-xs w-full">
-                      <p className="font-medium text-zinc-700 dark:text-zinc-300 mb-1">Password requirements:</p>
+                      <p className="font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        Password requirements:
+                      </p>
                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                         {passwordRequirements.map((req, index) => (
                           <div
                             key={index}
                             className={`flex items-center gap-1.5 ${
-                              req.valid ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-500 dark:text-zinc-500"
+                              req.valid
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-zinc-500 dark:text-zinc-500"
                             }`}
                           >
-                            {req.valid ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                            {req.valid ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <X className="h-3.5 w-3.5" />
+                            )}
                             <span>{req.label}</span>
                           </div>
                         ))}
