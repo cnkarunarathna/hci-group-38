@@ -10,6 +10,13 @@ Modern room-planning platform for creating 2D layouts, previewing them in 3D, pu
 
 > **Note:** For a detailed breakdown of the final implemented features, algorithms, and technical architecture, please refer to the [Final Implementation Document](FINAL_IMPLEMENTATION.md).
 
+## Design Resources
+
+Use the links below to explore the project design system and architecture planning workspace.
+
+[![Figma Design](https://img.shields.io/badge/Figma-Design%20File-1abcfe?logo=figma&logoColor=white)](https://www.figma.com/design/XsB0gXhFwtq8uURVaNTHQZ/HCI?node-id=0-1&t=wq2KFqbkan1eZaSC-1)
+[![Eraser Workspace](https://img.shields.io/badge/Eraser-Architecture%20Workspace-0f172a?logo=bookstack&logoColor=white)](https://app.eraser.io/workspace/dnT3LuvRwGXCs23g7ZEi?origin=share)
+
 ## Product Gallery
 
 ### Screens to include
@@ -64,6 +71,12 @@ This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 
 | Data | MongoDB + Mongoose |
 | State/Form | Zustand, React Hook Form, Zod |
 | Integrations | AWS S3 (assets), PayHere Sandbox (payments) |
+
+## Used Technologies (Icons)
+
+<p align="left">
+	<img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,threejs,nodejs,mongodb,aws" alt="Next.js, React, TypeScript, Tailwind CSS, Three.js, Node.js, MongoDB, AWS" />
+</p>
 
 
 ## User Roles
@@ -166,6 +179,27 @@ types/        Shared TypeScript types
 
 - The payment flow currently supports advance payments only.
 - This project is a design visualization platform, not a full ERP or inventory system.
+
+## Contributors
+
+This project was designed and implemented by **HCI Group 38** for the PUSL3122 coursework module.
+
+### Team Details
+
+- Module: PUSL3122 - HCI, Computer Graphics and Visualisation (2025-26)
+- Team: HCI Group 38
+- Project: Furniture Room Designer and Visualisation System
+
+### Member Contributions
+
+| Name | Role | Key Contributions |
+| --- | --- | --- |
+| Sethunga Karunarathna | Frontend / 3D | 2D-3D editor workflow, UI implementation |
+| Katiyapa Manohara | Backend / API | Auth, role-based APIs, MongoDB integration |
+| Koswaththa Liyanage | Integrations | S3 asset pipeline, PayHere payment flow |
+| Wickramasinghe Wickramasinghe | QA / Documentation | Testing, validation, final report and demos |
+| Mathugamage Gunawardana | UX / Research | User flows, interaction design, usability alignment |
+| Warnamanna Bandara | DevOps / Support | Deployment setup, environment configuration, maintenance |
 
 ## Credits
 
