@@ -10,6 +10,31 @@ Modern room-planning platform for creating 2D layouts, previewing them in 3D, pu
 
 > **Note:** For a detailed breakdown of the final implemented features, algorithms, and technical architecture, please refer to the [Final Implementation Document](FINAL_IMPLEMENTATION.md).
 
+## Product Gallery
+
+### Screens to include
+
+<table>
+	<tr>
+		<td><strong>Customer Dashboard</strong></td>
+		<td><strong>Designer 3D Editor</strong></td>
+	</tr>
+	<tr>
+		<td><img src="public/images/showcase/customer-dashboard.png" alt="Customer dashboard" width="100%" /></td>
+		<td><img src="public/images/showcase/designer-3d-editor.png" alt="Designer 3D editor" width="100%" /></td>
+	</tr>
+	<tr>
+		<td><strong>Landing Page</strong></td>
+		<td><strong>Checkout View</strong></td>
+	</tr>
+	<tr>
+		<td><img src="public/images/showcase/landing-page.png" alt="Landing page" width="100%" /></td>
+		<td><img src="public/images/showcase/checkout-view.png" alt="Checkout view" width="100%" /></td>
+	</tr>
+</table>
+
+    
+   
 ## Why this project
 
 This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 2025-26) focuses on:
@@ -39,6 +64,7 @@ This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 
 | Data | MongoDB + Mongoose |
 | State/Form | Zustand, React Hook Form, Zod |
 | Integrations | AWS S3 (assets), PayHere Sandbox (payments) |
+
 
 ## User Roles
 
