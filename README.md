@@ -10,6 +10,44 @@ Modern room-planning platform for creating 2D layouts, previewing them in 3D, pu
 
 > **Note:** For a detailed breakdown of the final implemented features, algorithms, and technical architecture, please refer to the [Final Implementation Document](FINAL_IMPLEMENTATION.md).
 
+## Used Technologies 
+
+<p align="left">
+	<img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,threejs,nodejs,mongodb,aws" alt="Next.js, React, TypeScript, Tailwind CSS, Three.js, Node.js, MongoDB, AWS" />
+</p>
+
+## Design Resources
+
+Use the links below to explore the project design system and architecture planning workspace.
+
+[![Figma Design](https://img.shields.io/badge/Figma-Design%20File-1abcfe?logo=figma&logoColor=white)](https://www.figma.com/design/XsB0gXhFwtq8uURVaNTHQZ/HCI?node-id=0-1&t=wq2KFqbkan1eZaSC-1)
+[![Eraser Workspace](https://img.shields.io/badge/Eraser-Architecture%20Workspace-0f172a?logo=bookstack&logoColor=white)](https://app.eraser.io/workspace/dnT3LuvRwGXCs23g7ZEi?origin=share)
+
+## Product Gallery
+
+### Screens to include
+
+<table>
+	<tr>
+		<td><strong>Customer Dashboard</strong></td>
+		<td><strong>Designer 3D Editor</strong></td>
+	</tr>
+	<tr>
+		<td><img src="public/images/showcase/customer-dashboard.png" alt="Customer dashboard" width="100%" /></td>
+		<td><img src="public/images/showcase/designer-3d-editor.png" alt="Designer 3D editor" width="100%" /></td>
+	</tr>
+	<tr>
+		<td><strong>Landing Page</strong></td>
+		<td><strong>Checkout View</strong></td>
+	</tr>
+	<tr>
+		<td><img src="public/images/showcase/landing-page.png" alt="Landing page" width="100%" /></td>
+		<td><img src="public/images/showcase/checkout-view.png" alt="Checkout view" width="100%" /></td>
+	</tr>
+</table>
+
+    
+   
 ## Why this project
 
 This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 2025-26) focuses on:
@@ -31,14 +69,17 @@ This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 
 
 ## Tech Stack
 
-| Layer | Tools |
-| --- | --- |
-| Frontend | Next.js App Router, React 19, TypeScript, Tailwind CSS |
-| 3D | Three.js, @react-three/fiber, @react-three/drei |
-| Backend | Next.js API routes, NextAuth credentials provider |
-| Data | MongoDB + Mongoose |
-| State/Form | Zustand, React Hook Form, Zod |
-| Integrations | AWS S3 (assets), PayHere Sandbox (payments) |
+| Layer | Tools | Visual |
+| --- | --- | --- |
+| Frontend | Next.js App Router, React 19, TypeScript, Tailwind CSS | ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js&logoColor=white) ![React](https://img.shields.io/badge/React-149eca?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind-06b6d4?logo=tailwindcss&logoColor=white) |
+| 3D | Three.js, @react-three/fiber, @react-three/drei | ![Three.js](https://img.shields.io/badge/Three.js-000000?logo=three.js&logoColor=white) ![React Three Fiber](https://img.shields.io/badge/React%20Three%20Fiber-149eca?logo=react&logoColor=white) ![Drei](https://img.shields.io/badge/Drei-111827?logo=react&logoColor=white) |
+| Backend | Next.js API routes, NextAuth credentials provider | ![Next.js API](https://img.shields.io/badge/Next.js%20API-black?logo=next.js&logoColor=white) ![NextAuth](https://img.shields.io/badge/NextAuth-111827?logo=auth0&logoColor=white) |
+| Data | MongoDB + Mongoose | ![MongoDB](https://img.shields.io/badge/MongoDB-47a248?logo=mongodb&logoColor=white) ![Mongoose](https://img.shields.io/badge/Mongoose-880000?logo=mongoose&logoColor=white) |
+| State/Form | Zustand, React Hook Form, Zod | ![Zustand](https://img.shields.io/badge/Zustand-6b4f2a?logo=redux&logoColor=white) ![React Hook Form](https://img.shields.io/badge/React%20Hook%20Form-ec5990?logo=reacthookform&logoColor=white) ![Zod](https://img.shields.io/badge/Zod-3e67b1?logo=zod&logoColor=white) |
+| Integrations | AWS S3 (assets), PayHere Sandbox (payments) | ![AWS S3](https://img.shields.io/badge/AWS%20S3-ff9900?logo=amazons3&logoColor=white) ![PayHere](https://img.shields.io/badge/PayHere-Sandbox-0f766e?logo=googlepay&logoColor=white) |
+
+
+
 
 ## User Roles
 
@@ -140,6 +181,27 @@ types/        Shared TypeScript types
 
 - The payment flow currently supports advance payments only.
 - This project is a design visualization platform, not a full ERP or inventory system.
+
+## Contributors
+
+This project was designed and implemented by **HCI Group 38** for the PUSL3122 coursework module.
+
+### Team Details
+
+- Module: PUSL3122 - HCI, Computer Graphics and Visualisation (2025-26)
+- Team: HCI Group 38
+- Project: Furniture Room Designer and Visualisation System
+
+### Member Contributions
+
+| Name | Role | Key Contributions |
+| --- | --- | --- |
+| Sethunga Karunarathna | Frontend / 3D | 2D-3D editor workflow, UI implementation |
+| Katiyapa Manohara | Backend / API | Auth, role-based APIs, MongoDB integration |
+| Koswaththa Liyanage | Integrations | S3 asset pipeline, PayHere payment flow |
+| Wickramasinghe Wickramasinghe | QA / Documentation | Testing, validation, final report and demos |
+| Mathugamage Gunawardana | UX / Research | User flows, interaction design, usability alignment |
+| Warnamanna Bandara | DevOps / Support | Deployment setup, environment configuration, maintenance |
 
 ## Credits
 
