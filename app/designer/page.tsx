@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   Palette,
+  Home,
   LogOut,
   Plus,
   Edit2,
@@ -461,6 +462,15 @@ export default function DesignerDashboard() {
             >
               <Plus className="w-4 h-4 mr-2" />
               New Design
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/")}
+              className="text-zinc-600 dark:text-zinc-400"
+            >
+              <Home className="w-4 h-4 mr-1.5" />
+              Landing Page
             </Button>
             <Button
               variant="outline"

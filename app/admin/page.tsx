@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   ShieldAlert,
+  Home,
   LogOut,
   Users,
   LayoutTemplate,
@@ -818,6 +819,15 @@ export default function AdminDashboard() {
             <Badge className="hidden sm:inline-flex bg-orange-100/80 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200/50 dark:border-orange-800/30 font-medium text-xs max-w-55 truncate">
               {session.user.name || session.user.email}
             </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/")}
+              className="text-zinc-600 dark:text-zinc-400"
+            >
+              <Home className="w-4 h-4 mr-1.5" />
+              Landing Page
+            </Button>
             <Button
               variant="outline"
               size="sm"

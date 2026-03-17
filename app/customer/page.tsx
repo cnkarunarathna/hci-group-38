@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import {
   User as UserIcon,
+  Home,
   LogOut,
   X,
   Sparkles,
@@ -395,6 +396,16 @@ export default function CustomerDashboard() {
             >
               <Store className="w-4 h-4 mr-2" />
               Marketplace
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/")}
+              className="text-zinc-600 dark:text-zinc-400"
+              aria-label="Go to landing page"
+            >
+              <Home className="w-4 h-4 mr-1.5" />
+              Landing Page
             </Button>
             <Button
               variant="outline"
