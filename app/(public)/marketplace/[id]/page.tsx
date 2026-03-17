@@ -269,6 +269,13 @@ export default function GalleryDesignPage({
       return;
     }
 
+    if (!design) {
+      alert(
+        "Design details are unavailable right now. Please reload and try again.",
+      );
+      return;
+    }
+
     setIsProcessing(true);
     const orderId = `ORD-${Date.now()}`;
     setCheckoutOrderId(orderId);
