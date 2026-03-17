@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
@@ -17,37 +17,67 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Sofa, Loader2 } from "lucide-react";
+import { Sofa, Loader2, Eye, EyeOff } from "lucide-react";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const shownSuccessMessageRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const successMessage = searchParams.get("success");
+
+    if (!successMessage || shownSuccessMessageRef.current === successMessage) {
+      return;
+    }
+
+    shownSuccessMessageRef.current = successMessage;
+    toast.success(successMessage);
+    router.replace("/login", { scroll: false });
+  }, [router, searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
+    const toastId = "auth-login";
 
     try {
+      const trimmedEmail = email.trim();
+
+      if (!trimmedEmail || !/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
+        toast.error("Please enter a valid email address.", { id: toastId });
+        return;
+      }
+
+      if (!password) {
+        toast.error("Please enter your password.", { id: toastId });
+        return;
+      }
+
+      toast.loading("Signing in...", { id: toastId });
+
       const res = await signIn("credentials", {
-        email,
+        email: trimmedEmail,
         password,
         redirect: false,
       });
 
       if (res?.error) {
-        setError("Invalid email or password");
-        setLoading(false);
+        toast.error("Invalid email or password.", { id: toastId });
         return;
       }
 
+      toast.success("Signed in successfully.", { id: toastId });
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError("An error occurred. Please try again.");
+      toast.error("An error occurred. Please try again.", { id: toastId });
+    } finally {
       setLoading(false);
     }
   };
@@ -108,15 +138,6 @@ export default function LoginPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/20 p-4 text-sm font-medium text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50"
-                >
-                  {error}
-                </motion.div>
-              )}
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="space-y-2">
                   <Label
@@ -150,14 +171,27 @@ export default function LoginPage() {
                       Forgot password?
                     </Link>
                   </div>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="h-11 border-zinc-200 dark:border-zinc-800 bg-zinc-100/50 dark:bg-zinc-900/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      className="h-11 border-zinc-200 dark:border-zinc-800 bg-zinc-100/50 dark:bg-zinc-900/50 focus:bg-white dark:focus:bg-zinc-900 transition-colors pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" />
+                      ) : (
+                        <Eye className="h-5 w-5" />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 <Button
                   type="submit"

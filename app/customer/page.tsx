@@ -4,7 +4,13 @@ import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   User as UserIcon,
   LogOut,
@@ -24,8 +30,16 @@ import {
   XCircle,
   AlertCircle,
   Store,
+  Loader2,
 } from "lucide-react";
-import { useEffect, useState, useRef, useCallback } from "react";
+import {
+  useEffect,
+  useState,
+  useRef,
+  useCallback,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -34,6 +48,7 @@ import {
   RoomNode,
   DoorOpening,
 } from "@/store/useStore";
+import { toast } from "sonner";
 
 import { LucideIcon } from "lucide-react";
 
@@ -63,12 +78,12 @@ interface Order {
 const TABS = ["overview", "browse", "collections", "orders"] as const;
 type Tab = (typeof TABS)[number];
 
-const TAB_META: Record<Tab, { label: string; icon: LucideIcon }> = {
-  overview: { label: "Overview", icon: LayoutGrid },
-  browse: { label: "Browse Designs", icon: Store },
-  collections: { label: "Collections", icon: Heart },
-  orders: { label: "Payment History", icon: CreditCard },
-};
+const TAB_ITEMS: Array<{ id: Tab; label: string; icon: LucideIcon }> = [
+  { id: "overview", label: "Overview", icon: LayoutGrid },
+  { id: "browse", label: "Browse Designs", icon: Store },
+  { id: "collections", label: "Collections", icon: Heart },
+  { id: "orders", label: "Payment History", icon: CreditCard },
+];
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -124,6 +139,49 @@ const STATUS_STYLES: Record<
   },
 };
 
+type PendingItems = Record<string, boolean>;
+
+function setPendingItem(
+  setState: Dispatch<SetStateAction<PendingItems>>,
+  key: string,
+  isPending: boolean,
+) {
+  setState((prev) => {
+    if (isPending) {
+      return { ...prev, [key]: true };
+    }
+
+    const next = { ...prev };
+    delete next[key];
+    return next;
+  });
+}
+
+async function getApiMessage(response: Response, fallback: string) {
+  try {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+      const data = (await response.json()) as {
+        message?: string;
+        error?: string;
+      };
+
+      if (typeof data.message === "string" && data.message.trim()) {
+        return data.message;
+      }
+
+      if (typeof data.error === "string" && data.error.trim()) {
+        return data.error;
+      }
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
 export default function CustomerDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -138,6 +196,9 @@ export default function CustomerDashboard() {
   const [collections, setCollections] = useState<Design[]>([]);
   const [loadingCollections, setLoadingCollections] = useState(true);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [pendingSaveToggles, setPendingSaveToggles] = useState<PendingItems>(
+    {},
+  );
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -160,8 +221,12 @@ export default function CustomerDashboard() {
     try {
       const res = await fetch("/api/designs?published=true");
       if (res.ok) setDesigns(await res.json());
+      else {
+        toast.error(await getApiMessage(res, "Failed to load designs."));
+      }
     } catch (err) {
       console.error("Failed to fetch designs:", err);
+      toast.error("Failed to load designs.");
     } finally {
       setLoadingDesigns(false);
     }
@@ -175,9 +240,14 @@ export default function CustomerDashboard() {
         const data: Design[] = await res.json();
         setCollections(data);
         setSavedIds(new Set(data.map((d) => d._id)));
+      } else {
+        toast.error(
+          await getApiMessage(res, "Failed to load your collections."),
+        );
       }
     } catch (err) {
       console.error("Failed to fetch collections:", err);
+      toast.error("Failed to load your collections.");
     } finally {
       setLoadingCollections(false);
     }
@@ -188,8 +258,14 @@ export default function CustomerDashboard() {
     try {
       const res = await fetch("/api/users/orders");
       if (res.ok) setOrders(await res.json());
+      else {
+        toast.error(
+          await getApiMessage(res, "Failed to load payment history."),
+        );
+      }
     } catch (err) {
       console.error("Failed to fetch orders:", err);
+      toast.error("Failed to load payment history.");
     } finally {
       setLoadingOrders(false);
     }
@@ -205,30 +281,64 @@ export default function CustomerDashboard() {
 
   /* ── collection actions ── */
   const toggleSave = async (designId: string) => {
+    if (pendingSaveToggles[designId]) return;
+
     const isSaved = savedIds.has(designId);
+    const design = designs.find((d) => d._id === designId);
+    const label = design?.name || "Design";
+    const toastId = `customer-save-${designId}`;
+
+    setPendingItem(setPendingSaveToggles, designId, true);
+    toast.loading(
+      `${isSaved ? "Removing" : "Saving"} ${label} ${
+        isSaved ? "from" : "to"
+      } collection...`,
+      { id: toastId },
+    );
+
     try {
       if (isSaved) {
-        await fetch(`/api/users/collections?designId=${designId}`, {
+        const res = await fetch(`/api/users/collections?designId=${designId}`, {
           method: "DELETE",
         });
+        if (!res.ok) {
+          throw new Error(
+            await getApiMessage(res, "Failed to remove from collection."),
+          );
+        }
+
         setSavedIds((prev) => {
           const next = new Set(prev);
           next.delete(designId);
           return next;
         });
         setCollections((prev) => prev.filter((d) => d._id !== designId));
+        toast.success(`${label} removed from your collection.`, {
+          id: toastId,
+        });
       } else {
-        await fetch("/api/users/collections", {
+        const res = await fetch("/api/users/collections", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ designId }),
         });
+        if (!res.ok) {
+          throw new Error(
+            await getApiMessage(res, "Failed to save to collection."),
+          );
+        }
+
         setSavedIds((prev) => new Set(prev).add(designId));
-        const design = designs.find((d) => d._id === designId);
         if (design) setCollections((prev) => [design, ...prev]);
+        toast.success(`${label} saved to your collection.`, { id: toastId });
       }
     } catch (err) {
       console.error("Failed to toggle save:", err);
+      toast.error((err as Error).message || "Failed to update collection.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingSaveToggles, designId, false);
     }
   };
 
@@ -261,7 +371,7 @@ export default function CustomerDashboard() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-zinc-950 overflow-x-hidden">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 overflow-x-hidden">
       {/* ======================== NAVBAR ======================== */}
       <header className="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
         <div className="container mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
@@ -300,379 +410,414 @@ export default function CustomerDashboard() {
         </div>
       </header>
 
-      {/* ======================== HERO STRIP ======================== */}
-      <section className="relative bg-white dark:bg-zinc-950 border-b border-zinc-200/60 dark:border-zinc-800/60 py-10 sm:py-14 overflow-hidden">
-        <div className="absolute inset-0 -z-10">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,rgba(251,146,60,0.12),transparent)] dark:bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,rgba(251,146,60,0.06),transparent)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(0,0,0,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(0,0,0,0.015)_1px,transparent_1px)] dark:bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:60px_60px]" />
-        </div>
+      <div className="container mx-auto px-4 sm:px-8 py-6 lg:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-6 lg:gap-8">
+          <aside className="hidden lg:block lg:sticky lg:top-24 self-start space-y-4">
+            <Card className="bg-white dark:bg-zinc-900 border-zinc-200/80 dark:border-zinc-800/80 py-0 shadow-sm">
+              <CardHeader className="pb-4 border-b border-zinc-100 dark:border-zinc-800">
+                <CardTitle className="text-base pt-4">Navigation</CardTitle>
+                <CardDescription>
+                  Switch between customer modules
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-3 space-y-1">
+                {TAB_ITEMS.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setActiveTab(id)}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      activeTab === id
+                        ? "bg-orange-50 text-orange-700 dark:bg-orange-900/25 dark:text-orange-300"
+                        : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/70"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="w-4 h-4" />
+                      {label}
+                    </span>
+                    {activeTab === id && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+                    )}
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
 
-        <div className="container mx-auto px-4 sm:px-8 text-center">
-          <motion.div
-            variants={stagger}
-            initial="hidden"
-            animate="visible"
-            className="flex flex-col items-center gap-4"
-          >
-            <motion.div variants={fadeUp}>
-              <Badge className="bg-orange-100/80 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200/50 dark:border-orange-800/30 font-medium px-4 py-1.5 text-xs uppercase tracking-wider">
-                <Sparkles className="h-3 w-3 mr-1.5" />
-                Customer Portal
-              </Badge>
-            </motion.div>
-            <motion.h1
-              variants={fadeUp}
-              className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50"
-            >
-              Welcome back,{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-orange-500">
-                {session.user.name?.split(" ")[0] || "Customer"}
-              </span>
-            </motion.h1>
-            <motion.p
-              variants={fadeUp}
-              className="text-zinc-500 dark:text-zinc-400 text-base max-w-md"
-            >
-              Browse designer layouts, save your favorites, and manage your
-              advance payments.
-            </motion.p>
-          </motion.div>
-        </div>
-      </section>
+            <Card className="bg-white dark:bg-zinc-900 border-zinc-200/80 dark:border-zinc-800/80 py-0 shadow-sm">
+              <CardContent className="p-4">
+                <p className="text-xs uppercase tracking-wide text-zinc-500 mb-3">
+                  Quick Stats
+                </p>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between text-zinc-600 dark:text-zinc-300">
+                    <span>Available Designs</span>
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {stats.availableDesigns}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-zinc-600 dark:text-zinc-300">
+                    <span>Saved Designs</span>
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {stats.savedDesigns}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-zinc-600 dark:text-zinc-300">
+                    <span>Total Orders</span>
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {stats.totalOrders}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-zinc-600 dark:text-zinc-300">
+                    <span>Successful Payments</span>
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {stats.successfulPayments}
+                    </span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </aside>
 
-      {/* ======================== TABS ======================== */}
-      <div className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 sticky top-16 z-40">
-        <div className="container mx-auto px-4 sm:px-8 flex gap-1 overflow-x-auto">
-          {TABS.map((tab) => {
-            const meta = TAB_META[tab];
-            const Icon = meta.icon;
-            const isActive = activeTab === tab;
-            return (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
-                  isActive
-                    ? "border-orange-500 text-orange-600 dark:text-orange-400"
-                    : "border-transparent text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ======================== MAIN CONTENT ======================== */}
-      <main
-        id="main-content"
-        className="flex-1 container mx-auto px-4 sm:px-8 py-10"
-      >
-        {/* ──── OVERVIEW TAB ──── */}
-        {activeTab === "overview" && (
-          <motion.div
-            variants={stagger}
-            initial="hidden"
-            animate="visible"
-            className="space-y-8"
-          >
-            {/* Stats Cards */}
-            <motion.div
-              variants={fadeUp}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-            >
-              {[
-                {
-                  label: "Available Designs",
-                  value: stats.availableDesigns,
-                  icon: Layers,
-                  color: "from-orange-500 to-amber-400",
-                },
-                {
-                  label: "Saved to Collection",
-                  value: stats.savedDesigns,
-                  icon: Heart,
-                  color: "from-pink-500 to-rose-400",
-                },
-                {
-                  label: "Total Orders",
-                  value: stats.totalOrders,
-                  icon: ShoppingBag,
-                  color: "from-blue-500 to-cyan-400",
-                },
-                {
-                  label: "Successful Payments",
-                  value: stats.successfulPayments,
-                  icon: CheckCircle2,
-                  color: "from-green-500 to-emerald-400",
-                },
-              ].map((stat) => (
-                <Card
-                  key={stat.label}
-                  className="border-0 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <CardContent className="p-5 flex items-center gap-4">
-                    <div
-                      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center flex-shrink-0`}
-                    >
-                      <stat.icon className="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                        {stat.value}
-                      </p>
-                      <p className="text-xs text-zinc-500 font-medium">
-                        {stat.label}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </motion.div>
-
-            {/* Quick Actions */}
-            <motion.div variants={fadeUp}>
-              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-4">
-                Quick Actions
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <button
-                  onClick={() => setActiveTab("browse")}
-                  className="group flex items-center gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-orange-300 dark:hover:border-orange-800 hover:shadow-lg transition-all text-left"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center flex-shrink-0">
-                    <Store className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
-                      Browse Designs
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      Explore published room layouts
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-orange-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
-                </button>
-                <button
-                  onClick={() => setActiveTab("collections")}
-                  className="group flex items-center gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-pink-300 dark:hover:border-pink-800 hover:shadow-lg transition-all text-left"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0">
-                    <Heart className="w-5 h-5 text-pink-600 dark:text-pink-400" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
-                      My Collections
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      View your saved favorites
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-pink-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
-                </button>
-                <button
-                  onClick={() => setActiveTab("orders")}
-                  className="group flex items-center gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-300 dark:hover:border-blue-800 hover:shadow-lg transition-all text-left"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
-                    <CreditCard className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
-                      Payment History
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      View advance payment records
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-blue-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
-                </button>
+          <section className="min-w-0 space-y-5">
+            <div className="lg:hidden">
+              <div className="flex gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 rounded-xl overflow-x-auto">
+                {TAB_ITEMS.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setActiveTab(id)}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                      activeTab === id
+                        ? "bg-white dark:bg-zinc-800 text-orange-600 dark:text-orange-400 shadow-sm"
+                        : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {label}
+                  </button>
+                ))}
               </div>
-            </motion.div>
-
-            {/* Recent Collections Preview */}
-            {collections.length > 0 && (
-              <motion.div variants={fadeUp}>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                    Recently Saved
-                  </h2>
-                  <button
-                    onClick={() => setActiveTab("collections")}
-                    className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline"
-                  >
-                    View all
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {collections.slice(0, 3).map((design) => (
-                    <DesignCard
-                      key={design._id}
-                      design={design}
-                      isSaved={savedIds.has(design._id)}
-                      onToggleSave={toggleSave}
-                      onPreview={setPreviewDesign}
-                      onCheckout={(id) => router.push(`/marketplace/${id}`)}
-                    />
-                  ))}
-                </div>
-              </motion.div>
-            )}
-
-            {/* Recent Orders Preview */}
-            {orders.length > 0 && (
-              <motion.div variants={fadeUp}>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                    Recent Payments
-                  </h2>
-                  <button
-                    onClick={() => setActiveTab("orders")}
-                    className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline"
-                  >
-                    View all
-                  </button>
-                </div>
-                <OrderTable orders={orders.slice(0, 5)} />
-              </motion.div>
-            )}
-          </motion.div>
-        )}
-
-        {/* ──── BROWSE TAB ──── */}
-        {activeTab === "browse" && (
-          <div className="space-y-6">
-            {/* Search bar */}
-            <div className="relative w-full max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
-              <input
-                ref={searchRef}
-                type="search"
-                placeholder="Search designs..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                aria-label="Search published designs"
-                className="w-full pl-9 pr-4 h-10 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-500/40 shadow-sm"
-              />
             </div>
 
-            {loadingDesigns ? (
-              <SkeletonGrid />
-            ) : filtered.length === 0 ? (
-              <EmptyState
-                icon={Store}
-                title={
-                  search
-                    ? "No designs match your search"
-                    : "No designs published yet"
-                }
-                description={
-                  search
-                    ? "Try a different search term."
-                    : "Check back soon — designers are creating beautiful layouts."
-                }
-                action={
-                  search
-                    ? { label: "Clear search", onClick: () => setSearch("") }
-                    : undefined
-                }
-              />
-            ) : (
-              <motion.div
-                variants={stagger}
-                initial="hidden"
-                animate="visible"
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-              >
-                {filtered.map((design) => (
-                  <motion.div key={design._id} variants={cardAnim}>
-                    <DesignCard
-                      design={design}
-                      isSaved={savedIds.has(design._id)}
-                      onToggleSave={toggleSave}
-                      onPreview={setPreviewDesign}
-                      onCheckout={(id) => router.push(`/marketplace/${id}`)}
-                    />
+            {/* ======================== MAIN CONTENT ======================== */}
+            <main id="main-content" className="space-y-8">
+              {/* ──── OVERVIEW TAB ──── */}
+              {activeTab === "overview" && (
+                <motion.div
+                  variants={stagger}
+                  initial="hidden"
+                  animate="visible"
+                  className="space-y-8"
+                >
+                  {/* Stats Cards */}
+                  <motion.div
+                    variants={fadeUp}
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+                  >
+                    {[
+                      {
+                        label: "Available Designs",
+                        value: stats.availableDesigns,
+                        icon: Layers,
+                        color: "from-orange-500 to-amber-400",
+                      },
+                      {
+                        label: "Saved to Collection",
+                        value: stats.savedDesigns,
+                        icon: Heart,
+                        color: "from-pink-500 to-rose-400",
+                      },
+                      {
+                        label: "Total Orders",
+                        value: stats.totalOrders,
+                        icon: ShoppingBag,
+                        color: "from-blue-500 to-cyan-400",
+                      },
+                      {
+                        label: "Successful Payments",
+                        value: stats.successfulPayments,
+                        icon: CheckCircle2,
+                        color: "from-green-500 to-emerald-400",
+                      },
+                    ].map((stat) => (
+                      <Card
+                        key={stat.label}
+                        className="border-0 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-md transition-shadow"
+                      >
+                        <CardContent className="p-5 flex items-center gap-4">
+                          <div
+                            className={`w-12 h-12 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center flex-shrink-0`}
+                          >
+                            <stat.icon className="w-6 h-6 text-white" />
+                          </div>
+                          <div>
+                            <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                              {stat.value}
+                            </p>
+                            <p className="text-xs text-zinc-500 font-medium">
+                              {stat.label}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </motion.div>
-                ))}
-              </motion.div>
-            )}
-          </div>
-        )}
 
-        {/* ──── COLLECTIONS TAB ──── */}
-        {activeTab === "collections" && (
-          <div className="space-y-6">
-            {loadingCollections ? (
-              <SkeletonGrid />
-            ) : collections.length === 0 ? (
-              <EmptyState
-                icon={Heart}
-                title="No saved designs yet"
-                description="Browse published designs and save your favorites to your collection."
-                action={{
-                  label: "Browse Designs",
-                  onClick: () => setActiveTab("browse"),
-                }}
-              />
-            ) : (
-              <motion.div
-                variants={stagger}
-                initial="hidden"
-                animate="visible"
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-              >
-                {collections.map((design) => (
-                  <motion.div key={design._id} variants={cardAnim}>
-                    <DesignCard
-                      design={design}
-                      isSaved={true}
-                      onToggleSave={toggleSave}
-                      onPreview={setPreviewDesign}
-                      onCheckout={(id) => router.push(`/marketplace/${id}`)}
-                    />
+                  {/* Quick Actions */}
+                  <motion.div variants={fadeUp}>
+                    <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mb-4">
+                      Quick Actions
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <button
+                        onClick={() => setActiveTab("browse")}
+                        className="group flex items-center gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-orange-300 dark:hover:border-orange-800 hover:shadow-lg transition-all text-left"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center flex-shrink-0">
+                          <Store className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
+                            Browse Designs
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            Explore published room layouts
+                          </p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-orange-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
+                      </button>
+                      <button
+                        onClick={() => setActiveTab("collections")}
+                        className="group flex items-center gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-pink-300 dark:hover:border-pink-800 hover:shadow-lg transition-all text-left"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0">
+                          <Heart className="w-5 h-5 text-pink-600 dark:text-pink-400" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
+                            My Collections
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            View your saved favorites
+                          </p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-pink-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
+                      </button>
+                      <button
+                        onClick={() => setActiveTab("orders")}
+                        className="group flex items-center gap-4 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-300 dark:hover:border-blue-800 hover:shadow-lg transition-all text-left"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
+                          <CreditCard className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-zinc-900 dark:text-zinc-50 text-sm">
+                            Payment History
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            View advance payment records
+                          </p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-blue-500 group-hover:translate-x-1 transition-all flex-shrink-0" />
+                      </button>
+                    </div>
                   </motion.div>
-                ))}
-              </motion.div>
-            )}
-          </div>
-        )}
 
-        {/* ──── ORDERS TAB ──── */}
-        {activeTab === "orders" && (
-          <div className="space-y-6">
-            {loadingOrders ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-16 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : orders.length === 0 ? (
-              <EmptyState
-                icon={CreditCard}
-                title="No payment history yet"
-                description="When you make an advance payment for a design, it will appear here."
-                action={{
-                  label: "Browse Marketplace",
-                  onClick: () => router.push("/marketplace"),
-                }}
-              />
-            ) : (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-              >
-                <OrderTable orders={orders} />
-              </motion.div>
-            )}
-          </div>
-        )}
-      </main>
+                  {/* Recent Collections Preview */}
+                  {collections.length > 0 && (
+                    <motion.div variants={fadeUp}>
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                          Recently Saved
+                        </h2>
+                        <button
+                          onClick={() => setActiveTab("collections")}
+                          className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline"
+                        >
+                          View all
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {collections.slice(0, 3).map((design) => (
+                          <DesignCard
+                            key={design._id}
+                            design={design}
+                            isSaved={savedIds.has(design._id)}
+                            isSaving={Boolean(pendingSaveToggles[design._id])}
+                            onToggleSave={toggleSave}
+                            onPreview={setPreviewDesign}
+                            onCheckout={(id) =>
+                              router.push(`/marketplace/${id}`)
+                            }
+                          />
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* Recent Orders Preview */}
+                  {orders.length > 0 && (
+                    <motion.div variants={fadeUp}>
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                          Recent Payments
+                        </h2>
+                        <button
+                          onClick={() => setActiveTab("orders")}
+                          className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline"
+                        >
+                          View all
+                        </button>
+                      </div>
+                      <OrderTable orders={orders.slice(0, 5)} />
+                    </motion.div>
+                  )}
+                </motion.div>
+              )}
+
+              {/* ──── BROWSE TAB ──── */}
+              {activeTab === "browse" && (
+                <div className="space-y-6">
+                  {/* Search bar */}
+                  <div className="relative w-full max-w-md">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+                    <input
+                      ref={searchRef}
+                      type="search"
+                      placeholder="Search designs..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      aria-label="Search published designs"
+                      className="w-full pl-9 pr-4 h-10 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-500/40 shadow-sm"
+                    />
+                  </div>
+
+                  {loadingDesigns ? (
+                    <SkeletonGrid />
+                  ) : filtered.length === 0 ? (
+                    <EmptyState
+                      icon={Store}
+                      title={
+                        search
+                          ? "No designs match your search"
+                          : "No designs published yet"
+                      }
+                      description={
+                        search
+                          ? "Try a different search term."
+                          : "Check back soon — designers are creating beautiful layouts."
+                      }
+                      action={
+                        search
+                          ? {
+                              label: "Clear search",
+                              onClick: () => setSearch(""),
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <motion.div
+                      variants={stagger}
+                      initial="hidden"
+                      animate="visible"
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+                    >
+                      {filtered.map((design) => (
+                        <motion.div key={design._id} variants={cardAnim}>
+                          <DesignCard
+                            design={design}
+                            isSaved={savedIds.has(design._id)}
+                            isSaving={Boolean(pendingSaveToggles[design._id])}
+                            onToggleSave={toggleSave}
+                            onPreview={setPreviewDesign}
+                            onCheckout={(id) =>
+                              router.push(`/marketplace/${id}`)
+                            }
+                          />
+                        </motion.div>
+                      ))}
+                    </motion.div>
+                  )}
+                </div>
+              )}
+
+              {/* ──── COLLECTIONS TAB ──── */}
+              {activeTab === "collections" && (
+                <div className="space-y-6">
+                  {loadingCollections ? (
+                    <SkeletonGrid />
+                  ) : collections.length === 0 ? (
+                    <EmptyState
+                      icon={Heart}
+                      title="No saved designs yet"
+                      description="Browse published designs and save your favorites to your collection."
+                      action={{
+                        label: "Browse Designs",
+                        onClick: () => setActiveTab("browse"),
+                      }}
+                    />
+                  ) : (
+                    <motion.div
+                      variants={stagger}
+                      initial="hidden"
+                      animate="visible"
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+                    >
+                      {collections.map((design) => (
+                        <motion.div key={design._id} variants={cardAnim}>
+                          <DesignCard
+                            design={design}
+                            isSaved={true}
+                            isSaving={Boolean(pendingSaveToggles[design._id])}
+                            onToggleSave={toggleSave}
+                            onPreview={setPreviewDesign}
+                            onCheckout={(id) =>
+                              router.push(`/marketplace/${id}`)
+                            }
+                          />
+                        </motion.div>
+                      ))}
+                    </motion.div>
+                  )}
+                </div>
+              )}
+
+              {/* ──── ORDERS TAB ──── */}
+              {activeTab === "orders" && (
+                <div className="space-y-6">
+                  {loadingOrders ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div
+                          key={i}
+                          className="h-16 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 animate-pulse"
+                        />
+                      ))}
+                    </div>
+                  ) : orders.length === 0 ? (
+                    <EmptyState
+                      icon={CreditCard}
+                      title="No payment history yet"
+                      description="When you make an advance payment for a design, it will appear here."
+                      action={{
+                        label: "Browse Marketplace",
+                        onClick: () => router.push("/marketplace"),
+                      }}
+                    />
+                  ) : (
+                    <motion.div
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      <OrderTable orders={orders} />
+                    </motion.div>
+                  )}
+                </div>
+              )}
+            </main>
+          </section>
+        </div>
+      </div>
 
       {/* ======================== 3D PREVIEW MODAL ======================== */}
       <AnimatePresence>
@@ -739,12 +884,14 @@ export default function CustomerDashboard() {
 function DesignCard({
   design,
   isSaved,
+  isSaving,
   onToggleSave,
   onPreview,
   onCheckout,
 }: {
   design: Design;
   isSaved: boolean;
+  isSaving: boolean;
   onToggleSave: (id: string) => void;
   onPreview: (d: Design) => void;
   onCheckout: (id: string) => void;
@@ -785,12 +932,15 @@ function DesignCard({
               e.stopPropagation();
               onToggleSave(design._id);
             }}
+            disabled={isSaving}
             aria-label={
               isSaved ? "Remove from collection" : "Save to collection"
             }
-            className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 border border-zinc-200/50 dark:border-zinc-700/50 backdrop-blur-sm hover:scale-110 transition-transform"
+            className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 border border-zinc-200/50 dark:border-zinc-700/50 backdrop-blur-sm hover:scale-110 transition-transform disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
-            {isSaved ? (
+            {isSaving ? (
+              <Loader2 className="w-4 h-4 text-zinc-500 animate-spin" />
+            ) : isSaved ? (
               <BookmarkCheck className="w-4 h-4 text-orange-500" />
             ) : (
               <Bookmark className="w-4 h-4 text-zinc-400" />

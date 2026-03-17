@@ -25,11 +25,13 @@ import {
   LayoutTemplate,
   Cuboid,
   Search,
+  Loader2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Switch } from "@/components/ui/switch";
 import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 
 const fadeUpVariants = {
   hidden: { opacity: 0, y: 30 },
@@ -66,6 +68,49 @@ const TAB_ITEMS = [
   { id: "published", label: "Published", icon: Globe },
 ] as const;
 
+type PendingItems = Record<string, boolean>;
+
+function setPendingItem(
+  setState: Dispatch<SetStateAction<PendingItems>>,
+  key: string,
+  isPending: boolean,
+) {
+  setState((prev) => {
+    if (isPending) {
+      return { ...prev, [key]: true };
+    }
+
+    const next = { ...prev };
+    delete next[key];
+    return next;
+  });
+}
+
+async function getApiMessage(response: Response, fallback: string) {
+  try {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+      const data = (await response.json()) as {
+        message?: string;
+        error?: string;
+      };
+
+      if (typeof data.message === "string" && data.message.trim()) {
+        return data.message;
+      }
+
+      if (typeof data.error === "string" && data.error.trim()) {
+        return data.error;
+      }
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
 export default function DesignerDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -73,6 +118,10 @@ export default function DesignerDashboard() {
   const [loadingDesigns, setLoadingDesigns] = useState(true);
   const [activeTab, setActiveTab] = useState<DesignerTab>("overview");
   const [search, setSearch] = useState("");
+  const [pendingPublishToggles, setPendingPublishToggles] =
+    useState<PendingItems>({});
+  const [pendingDesignDeletes, setPendingDesignDeletes] =
+    useState<PendingItems>({});
 
   useEffect(() => {
     if (
@@ -94,46 +143,86 @@ export default function DesignerDashboard() {
     try {
       const res = await fetch("/api/designs");
       if (res.ok) setDesigns(await res.json());
+      else {
+        toast.error(await getApiMessage(res, "Failed to load designs."));
+      }
     } catch (error) {
       console.error(error);
+      toast.error("Failed to load designs.");
     } finally {
       setLoadingDesigns(false);
     }
   };
 
   const togglePublish = async (id: string, currentStatus: boolean) => {
+    if (pendingPublishToggles[id]) return;
+
+    const design = designs.find((entry) => entry._id === id);
+    const label = design?.name || "Design";
+    const nextState = !currentStatus;
+    const toastId = `designer-publish-${id}`;
+
+    setPendingItem(setPendingPublishToggles, id, true);
+    toast.loading(`${nextState ? "Publishing" : "Unpublishing"} ${label}...`, {
+      id: toastId,
+    });
+
     try {
       const res = await fetch(`/api/designs/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPublished: !currentStatus }),
+        body: JSON.stringify({ isPublished: nextState }),
       });
+
       if (res.ok) {
         setDesigns((prev) =>
           prev.map((d) =>
-            d._id === id ? { ...d, isPublished: !currentStatus } : d,
+            d._id === id ? { ...d, isPublished: nextState } : d,
           ),
         );
+
+        toast.success(
+          nextState ? `${label} is now public.` : `${label} is now private.`,
+          { id: toastId },
+        );
       } else {
-        const err = await res.json();
-        alert(`Failed to update: ${err.message}`);
+        toast.error(await getApiMessage(res, "Failed to update design."), {
+          id: toastId,
+        });
       }
     } catch {
-      alert("An error occurred while publishing.");
+      toast.error("An error occurred while publishing.", { id: toastId });
+    } finally {
+      setPendingItem(setPendingPublishToggles, id, false);
     }
   };
 
   const deleteDesign = async (id: string) => {
+    if (pendingDesignDeletes[id]) return;
+
+    const design = designs.find((entry) => entry._id === id);
+    const label = design?.name || "Design";
+    const toastId = `designer-delete-${id}`;
+
+    setPendingItem(setPendingDesignDeletes, id, true);
+    toast.loading(`Deleting ${label}...`, { id: toastId });
+
     try {
       const res = await fetch(`/api/designs/${id}`, { method: "DELETE" });
       if (res.ok) {
         setDesigns((prev) => prev.filter((d) => d._id !== id));
+        toast.success(`${label} was deleted.`, { id: toastId });
       } else {
-        const err = await res.json();
-        alert(`Failed to delete: ${err.message}`);
+        toast.error(await getApiMessage(res, "Failed to delete design."), {
+          id: toastId,
+        });
       }
     } catch {
-      alert("An error occurred while deleting the design.");
+      toast.error("An error occurred while deleting the design.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingDesignDeletes, id, false);
     }
   };
 
@@ -259,13 +348,18 @@ export default function DesignerDashboard() {
                   <Button
                     size="sm"
                     variant="outline"
+                    disabled={pendingDesignDeletes[design._id]}
                     onClick={(e) => {
                       e.stopPropagation();
                       deleteDesign(design._id);
                     }}
                     className="bg-white/10 border-white/20 text-white hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-300"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    {pendingDesignDeletes[design._id] ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
                   </Button>
                 </div>
               </div>
@@ -310,6 +404,7 @@ export default function DesignerDashboard() {
                   </div>
                   <Switch
                     checked={design.isPublished}
+                    disabled={pendingPublishToggles[design._id]}
                     onCheckedChange={() =>
                       togglePublish(design._id, design.isPublished)
                     }
