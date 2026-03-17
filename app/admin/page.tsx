@@ -38,8 +38,16 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { useEffect, useState, useCallback, useRef } from "react";
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -95,6 +103,50 @@ type FurnitureRow = {
   height: number;
   isAvailable: boolean;
 };
+
+type PendingItems = Record<string, boolean>;
+
+function setPendingItem(
+  setState: Dispatch<SetStateAction<PendingItems>>,
+  key: string,
+  isPending: boolean,
+) {
+  setState((prev) => {
+    if (isPending) {
+      return { ...prev, [key]: true };
+    }
+
+    const next = { ...prev };
+    delete next[key];
+    return next;
+  });
+}
+
+async function getApiMessage(response: Response, fallback: string) {
+  try {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+      const data = (await response.json()) as {
+        message?: string;
+        error?: string;
+      };
+
+      if (typeof data.message === "string" && data.message.trim()) {
+        return data.message;
+      }
+
+      if (typeof data.error === "string" && data.error.trim()) {
+        return data.error;
+      }
+    }
+
+    const text = await response.text();
+    return text.trim() || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 const TABS = [
   "overview",
@@ -170,10 +222,20 @@ export default function AdminDashboard() {
     password: "",
   });
   const [creating, setCreating] = useState(false);
-  const [createMsg, setCreateMsg] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [pendingRoleChanges, setPendingRoleChanges] = useState<PendingItems>(
+    {},
+  );
+  const [pendingUserDeletes, setPendingUserDeletes] = useState<PendingItems>(
+    {},
+  );
+  const [pendingPublishToggles, setPendingPublishToggles] =
+    useState<PendingItems>({});
+  const [pendingDesignDeletes, setPendingDesignDeletes] =
+    useState<PendingItems>({});
+  const [pendingAvailabilityToggles, setPendingAvailabilityToggles] =
+    useState<PendingItems>({});
+  const [pendingFurnitureDeletes, setPendingFurnitureDeletes] =
+    useState<PendingItems>({});
 
   /* ── auth guard ── */
   useEffect(() => {
@@ -226,66 +288,231 @@ export default function AdminDashboard() {
 
   /* ── user actions ── */
   const changeRole = async (id: string, role: string) => {
-    const res = await fetch(`/api/admin/users?id=${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role }),
-    });
-    if (res.ok) {
+    if (pendingRoleChanges[id]) return;
+
+    const user = users.find((entry) => entry._id === id);
+    const label = user?.name || user?.email || "User";
+    const toastId = `admin-user-role-${id}`;
+
+    setPendingItem(setPendingRoleChanges, id, true);
+    toast.loading(`Updating role for ${label}...`, { id: toastId });
+
+    try {
+      const res = await fetch(`/api/admin/users?id=${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+
+      if (!res.ok) {
+        throw new Error(
+          await getApiMessage(res, "Failed to update user role."),
+        );
+      }
+
       setUsers((prev) =>
         prev.map((u) =>
           u._id === id ? { ...u, role: role as UserRow["role"] } : u,
         ),
       );
+
+      toast.success(`${label} is now a ${role}.`, { id: toastId });
+    } catch (err: unknown) {
+      toast.error((err as Error).message || "Failed to update user role.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingRoleChanges, id, false);
     }
   };
 
   const deleteUser = async (id: string) => {
-    if (!confirm("Delete this user? This cannot be undone.")) return;
-    const res = await fetch(`/api/admin/users?id=${id}`, { method: "DELETE" });
-    if (res.ok) setUsers((prev) => prev.filter((u) => u._id !== id));
+    if (pendingUserDeletes[id]) return;
+
+    const user = users.find((entry) => entry._id === id);
+    const label = user?.name || user?.email || "this user";
+
+    if (!confirm(`Delete ${label}? This cannot be undone.`)) return;
+
+    const toastId = `admin-user-delete-${id}`;
+    setPendingItem(setPendingUserDeletes, id, true);
+    toast.loading(`Deleting ${label}...`, { id: toastId });
+
+    try {
+      const res = await fetch(`/api/admin/users?id=${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        throw new Error(await getApiMessage(res, "Failed to delete user."));
+      }
+
+      setUsers((prev) => prev.filter((u) => u._id !== id));
+      toast.success(`${label} was deleted.`, { id: toastId });
+    } catch (err: unknown) {
+      toast.error((err as Error).message || "Failed to delete user.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingUserDeletes, id, false);
+    }
   };
 
   /* ── design actions ── */
   const togglePublish = async (id: string, current: boolean) => {
-    const res = await fetch(`/api/admin/designs?id=${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isPublished: !current }),
+    if (pendingPublishToggles[id]) return;
+
+    const design = designs.find((entry) => entry._id === id);
+    const label = design?.name || "Design";
+    const nextState = !current;
+    const toastId = `admin-design-publish-${id}`;
+
+    setPendingItem(setPendingPublishToggles, id, true);
+    toast.loading(`${nextState ? "Publishing" : "Unpublishing"} ${label}...`, {
+      id: toastId,
     });
-    if (res.ok) {
+
+    try {
+      const res = await fetch(`/api/admin/designs?id=${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublished: nextState }),
+      });
+
+      if (!res.ok) {
+        throw new Error(await getApiMessage(res, "Failed to update design."));
+      }
+
       setDesigns((prev) =>
-        prev.map((d) => (d._id === id ? { ...d, isPublished: !current } : d)),
+        prev.map((d) => (d._id === id ? { ...d, isPublished: nextState } : d)),
       );
+
+      toast.success(
+        nextState ? `${label} is now public.` : `${label} is now private.`,
+        { id: toastId },
+      );
+    } catch (err: unknown) {
+      toast.error((err as Error).message || "Failed to update design.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingPublishToggles, id, false);
     }
   };
 
   const deleteDesign = async (id: string) => {
-    if (!confirm("Delete this design? This cannot be undone.")) return;
-    const res = await fetch(`/api/admin/designs?id=${id}`, {
-      method: "DELETE",
-    });
-    if (res.ok) setDesigns((prev) => prev.filter((d) => d._id !== id));
+    if (pendingDesignDeletes[id]) return;
+
+    const design = designs.find((entry) => entry._id === id);
+    const label = design?.name || "this design";
+
+    if (!confirm(`Delete ${label}? This cannot be undone.`)) return;
+
+    const toastId = `admin-design-delete-${id}`;
+    setPendingItem(setPendingDesignDeletes, id, true);
+    toast.loading(`Deleting ${label}...`, { id: toastId });
+
+    try {
+      const res = await fetch(`/api/admin/designs?id=${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        throw new Error(await getApiMessage(res, "Failed to delete design."));
+      }
+
+      setDesigns((prev) => prev.filter((d) => d._id !== id));
+      toast.success(`${label} was deleted.`, { id: toastId });
+    } catch (err: unknown) {
+      toast.error((err as Error).message || "Failed to delete design.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingDesignDeletes, id, false);
+    }
   };
 
   /* ── furniture actions ── */
   const toggleFurnitureAvailability = async (id: string, current: boolean) => {
-    const res = await fetch(`/api/furniture/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isAvailable: !current }),
-    });
-    if (res.ok) {
+    if (pendingAvailabilityToggles[id]) return;
+
+    const item = furniture.find((entry) => entry._id === id);
+    const label = item?.label || "Furniture model";
+    const nextState = !current;
+    const toastId = `admin-furniture-toggle-${id}`;
+
+    setPendingItem(setPendingAvailabilityToggles, id, true);
+    toast.loading(
+      `${nextState ? "Making" : "Hiding"} ${label} ${
+        nextState ? "available" : "from listings"
+      }...`,
+      { id: toastId },
+    );
+
+    try {
+      const res = await fetch(`/api/furniture/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAvailable: nextState }),
+      });
+
+      if (!res.ok) {
+        throw new Error(
+          await getApiMessage(res, "Failed to update furniture availability."),
+        );
+      }
+
       setFurniture((prev) =>
-        prev.map((f) => (f._id === id ? { ...f, isAvailable: !current } : f)),
+        prev.map((f) => (f._id === id ? { ...f, isAvailable: nextState } : f)),
       );
+
+      toast.success(
+        nextState
+          ? `${label} is now available.`
+          : `${label} was hidden from listings.`,
+        { id: toastId },
+      );
+    } catch (err: unknown) {
+      toast.error(
+        (err as Error).message || "Failed to update furniture availability.",
+        { id: toastId },
+      );
+    } finally {
+      setPendingItem(setPendingAvailabilityToggles, id, false);
     }
   };
 
   const deleteFurniture = async (id: string) => {
-    if (!confirm("Delete this furniture model? This cannot be undone.")) return;
-    const res = await fetch(`/api/furniture/${id}`, { method: "DELETE" });
-    if (res.ok) setFurniture((prev) => prev.filter((f) => f._id !== id));
+    if (pendingFurnitureDeletes[id]) return;
+
+    const item = furniture.find((entry) => entry._id === id);
+    const label = item?.label || "this furniture model";
+
+    if (!confirm(`Delete ${label}? This cannot be undone.`)) return;
+
+    const toastId = `admin-furniture-delete-${id}`;
+    setPendingItem(setPendingFurnitureDeletes, id, true);
+    toast.loading(`Deleting ${label}...`, { id: toastId });
+
+    try {
+      const res = await fetch(`/api/furniture/${id}`, { method: "DELETE" });
+
+      if (!res.ok) {
+        throw new Error(
+          await getApiMessage(res, "Failed to delete furniture model."),
+        );
+      }
+
+      setFurniture((prev) => prev.filter((f) => f._id !== id));
+      toast.success(`${label} was deleted.`, { id: toastId });
+    } catch (err: unknown) {
+      toast.error(
+        (err as Error).message || "Failed to delete furniture model.",
+        { id: toastId },
+      );
+    } finally {
+      setPendingItem(setPendingFurnitureDeletes, id, false);
+    }
   };
 
   /* ── extract dimensions from GLB client-side ── */
@@ -321,6 +548,7 @@ export default function AdminDashboard() {
     (file: File) => {
       if (!file.name.toLowerCase().endsWith(".glb")) {
         setUploadError("Only .glb files are accepted");
+        toast.error("Only .glb files are accepted.");
         return;
       }
       setUploadError(null);
@@ -343,14 +571,18 @@ export default function AdminDashboard() {
   const handleAddFurniture = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!glbFile) {
-      setUploadError("Please select a GLB file");
+      const message = "Please select a GLB file";
+      setUploadError(message);
+      toast.error(message);
       return;
     }
     setAddingFurniture(true);
     setUploadError(null);
+    const uploadToastId = "admin-furniture-upload";
     try {
       // 1. Upload GLB to S3
       setUploading(true);
+      toast.loading("Uploading GLB model...", { id: uploadToastId });
       const formData = new FormData();
       formData.append("file", glbFile);
       const uploadRes = await fetch("/api/furniture/upload", {
@@ -358,11 +590,11 @@ export default function AdminDashboard() {
         body: formData,
       });
       if (!uploadRes.ok) {
-        const err = await uploadRes.json();
-        throw new Error(err.error || "Upload failed");
+        throw new Error(await getApiMessage(uploadRes, "Upload failed"));
       }
       const { url } = await uploadRes.json();
       setUploading(false);
+      toast.loading("Saving furniture model...", { id: uploadToastId });
 
       // 2. Save furniture record with S3 URL
       const res = await fetch("/api/furniture", {
@@ -370,7 +602,9 @@ export default function AdminDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...newFurniture, file: url }),
       });
-      if (!res.ok) throw new Error("Failed to add furniture");
+      if (!res.ok) {
+        throw new Error(await getApiMessage(res, "Failed to add furniture"));
+      }
       setNewFurniture({
         label: "",
         category: "",
@@ -380,11 +614,16 @@ export default function AdminDashboard() {
       });
       setGlbFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      fetchFurniture();
+      await fetchFurniture();
+      toast.success("Furniture model added successfully.", {
+        id: uploadToastId,
+      });
     } catch (err: unknown) {
       console.error(err);
-      setUploadError((err as Error).message);
+      const message = (err as Error).message || "Failed to add furniture.";
+      setUploadError(message);
       setUploading(false);
+      toast.error(message, { id: uploadToastId });
     } finally {
       setAddingFurniture(false);
     }
@@ -398,6 +637,7 @@ export default function AdminDashboard() {
 
     if (!file.name.toLowerCase().endsWith(".zip")) {
       setPolyhavenError("Please select a .zip file from Polyhaven.");
+      toast.error("Please select a .zip file from Polyhaven.");
       return;
     }
 
@@ -420,7 +660,9 @@ export default function AdminDashboard() {
     e.preventDefault();
 
     if (!polyhavenZipFile) {
-      setPolyhavenError("Please choose a Polyhaven ZIP file first.");
+      const message = "Please choose a Polyhaven ZIP file first.";
+      setPolyhavenError(message);
+      toast.error(message);
       return;
     }
 
@@ -429,14 +671,18 @@ export default function AdminDashboard() {
       !newPolyhavenFurniture.category ||
       !newPolyhavenFurniture.slug
     ) {
-      setPolyhavenError("Label, category and slug are required.");
+      const message = "Label, category and slug are required.";
+      setPolyhavenError(message);
+      toast.error(message);
       return;
     }
 
     setPolyhavenUploading(true);
     setPolyhavenError(null);
+    const uploadToastId = "admin-polyhaven-upload";
 
     try {
+      toast.loading("Uploading Polyhaven model...", { id: uploadToastId });
       const formData = new FormData();
       formData.append("label", newPolyhavenFurniture.label);
       formData.append("category", newPolyhavenFurniture.category);
@@ -467,10 +713,15 @@ export default function AdminDashboard() {
         height: 100,
       });
       if (polyhavenInputRef.current) polyhavenInputRef.current.value = "";
-      fetchFurniture();
+      await fetchFurniture();
+      toast.success("Polyhaven furniture model added successfully.", {
+        id: uploadToastId,
+      });
     } catch (err: unknown) {
       console.error(err);
-      setPolyhavenError((err as Error).message);
+      const message = (err as Error).message || "Polyhaven upload failed.";
+      setPolyhavenError(message);
+      toast.error(message, { id: uploadToastId });
     } finally {
       setPolyhavenUploading(false);
     }
@@ -480,23 +731,24 @@ export default function AdminDashboard() {
   const handleCreateDesigner = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
-    setCreateMsg(null);
+    const toastId = "admin-create-designer";
     try {
+      toast.loading("Creating designer account...", { id: toastId });
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(designerData),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Failed to create designer");
-      setCreateMsg({
-        type: "success",
-        text: "Designer account created successfully.",
-      });
+      if (!res.ok) {
+        throw new Error(await getApiMessage(res, "Failed to create designer"));
+      }
       setDesignerData({ name: "", email: "", password: "" });
-      fetchUsers();
+      await fetchUsers();
+      toast.success("Designer account created successfully.", { id: toastId });
     } catch (err: unknown) {
-      setCreateMsg({ type: "error", text: (err as Error).message });
+      toast.error((err as Error).message || "Failed to create designer.", {
+        id: toastId,
+      });
     } finally {
       setCreating(false);
     }
@@ -514,6 +766,12 @@ export default function AdminDashboard() {
     (u) =>
       u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
       u.email.toLowerCase().includes(userSearch.toLowerCase()),
+  );
+
+  const filteredFurniture = furniture.filter(
+    (item) =>
+      item.label.toLowerCase().includes(furnitureSearch.toLowerCase()) ||
+      item.category.toLowerCase().includes(furnitureSearch.toLowerCase()),
   );
 
   /* ── loading / guard ── */
@@ -938,6 +1196,7 @@ export default function AdminDashboard() {
                                 ) : (
                                   <select
                                     value={u.role}
+                                    disabled={pendingRoleChanges[u._id]}
                                     onChange={(e) =>
                                       changeRole(u._id, e.target.value)
                                     }
@@ -963,10 +1222,15 @@ export default function AdminDashboard() {
                                   <Button
                                     size="sm"
                                     variant="ghost"
+                                    disabled={pendingUserDeletes[u._id]}
                                     onClick={() => deleteUser(u._id)}
                                     className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 h-7 w-7 p-0"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    {pendingUserDeletes[u._id] ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    )}
                                   </Button>
                                 )}
                               </td>
@@ -1064,10 +1328,15 @@ export default function AdminDashboard() {
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  disabled={pendingDesignDeletes[d._id]}
                                   onClick={() => deleteDesign(d._id)}
                                   className="bg-white/10 border-white/20 text-white hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-300"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  {pendingDesignDeletes[d._id] ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
                                 </Button>
                               </div>
                             </div>
@@ -1112,6 +1381,7 @@ export default function AdminDashboard() {
                                 </div>
                                 <Switch
                                   checked={d.isPublished}
+                                  disabled={pendingPublishToggles[d._id]}
                                   onCheckedChange={() =>
                                     togglePublish(d._id, d.isPublished)
                                   }
@@ -1588,85 +1858,91 @@ export default function AdminDashboard() {
                           </tr>
                         </thead>
                         <tbody>
-                          {furniture
-                            .filter(
-                              (f) =>
-                                f.label
-                                  .toLowerCase()
-                                  .includes(furnitureSearch.toLowerCase()) ||
-                                f.category
-                                  .toLowerCase()
-                                  .includes(furnitureSearch.toLowerCase()),
-                            )
-                            .map((f) => (
-                              <motion.tr
-                                key={f._id}
-                                variants={cardAnim}
-                                className={`border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-orange-50/30 dark:hover:bg-orange-900/5 transition-colors ${!f.isAvailable ? "opacity-60 saturate-50" : ""}`}
+                          {filteredFurniture.length === 0 && (
+                            <tr>
+                              <td
+                                colSpan={5}
+                                className="py-12 text-center text-zinc-400 text-sm"
                               >
-                                <td className="py-3 px-5">
-                                  <p className="font-medium text-zinc-900 dark:text-zinc-50">
-                                    {f.label}
-                                  </p>
-                                  <p
-                                    className="text-xs text-zinc-400 font-mono mt-0.5 truncate max-w-[200px]"
-                                    title={f.file}
-                                  >
-                                    {f.file.startsWith("http")
-                                      ? f.file.split("/").pop()
-                                      : `${f.file}.glb`}
-                                  </p>
-                                </td>
-                                <td className="py-3 px-5 text-zinc-500 hidden sm:table-cell">
-                                  <Badge
-                                    variant="outline"
-                                    className="font-normal text-[10px] uppercase border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 bg-white dark:bg-zinc-800"
-                                  >
-                                    {f.category}
-                                  </Badge>
-                                </td>
-                                <td className="py-3 px-5 text-zinc-400 text-xs hidden md:table-cell tracking-wider font-mono">
-                                  {f.width}
-                                  <span className="text-zinc-300 dark:text-zinc-600 mx-0.5">
-                                    ×
-                                  </span>
-                                  {f.depth}
-                                  <span className="text-zinc-300 dark:text-zinc-600 mx-0.5">
-                                    ×
-                                  </span>
-                                  {f.height}
-                                </td>
-                                <td className="py-3 px-5">
-                                  <div className="flex items-center gap-2">
-                                    <Switch
-                                      checked={f.isAvailable}
-                                      onCheckedChange={() =>
-                                        toggleFurnitureAvailability(
-                                          f._id,
-                                          f.isAvailable,
-                                        )
-                                      }
-                                      className="data-[state=checked]:bg-green-500"
-                                    />
-                                    {f.isAvailable ? (
-                                      <Eye className="w-3.5 h-3.5 text-green-500" />
-                                    ) : (
-                                      <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-5 text-right">
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => deleteFurniture(f._id)}
-                                    className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 h-7 w-7 p-0"
-                                  >
+                                No furniture models found.
+                              </td>
+                            </tr>
+                          )}
+                          {filteredFurniture.map((f) => (
+                            <motion.tr
+                              key={f._id}
+                              variants={cardAnim}
+                              className={`border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-orange-50/30 dark:hover:bg-orange-900/5 transition-colors ${!f.isAvailable ? "opacity-60 saturate-50" : ""}`}
+                            >
+                              <td className="py-3 px-5">
+                                <p className="font-medium text-zinc-900 dark:text-zinc-50">
+                                  {f.label}
+                                </p>
+                                <p
+                                  className="text-xs text-zinc-400 font-mono mt-0.5 truncate max-w-[200px]"
+                                  title={f.file}
+                                >
+                                  {f.file.startsWith("http")
+                                    ? f.file.split("/").pop()
+                                    : `${f.file}.glb`}
+                                </p>
+                              </td>
+                              <td className="py-3 px-5 text-zinc-500 hidden sm:table-cell">
+                                <Badge
+                                  variant="outline"
+                                  className="font-normal text-[10px] uppercase border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400 bg-white dark:bg-zinc-800"
+                                >
+                                  {f.category}
+                                </Badge>
+                              </td>
+                              <td className="py-3 px-5 text-zinc-400 text-xs hidden md:table-cell tracking-wider font-mono">
+                                {f.width}
+                                <span className="text-zinc-300 dark:text-zinc-600 mx-0.5">
+                                  ×
+                                </span>
+                                {f.depth}
+                                <span className="text-zinc-300 dark:text-zinc-600 mx-0.5">
+                                  ×
+                                </span>
+                                {f.height}
+                              </td>
+                              <td className="py-3 px-5">
+                                <div className="flex items-center gap-2">
+                                  <Switch
+                                    checked={f.isAvailable}
+                                    disabled={pendingAvailabilityToggles[f._id]}
+                                    onCheckedChange={() =>
+                                      toggleFurnitureAvailability(
+                                        f._id,
+                                        f.isAvailable,
+                                      )
+                                    }
+                                    className="data-[state=checked]:bg-green-500"
+                                  />
+                                  {f.isAvailable ? (
+                                    <Eye className="w-3.5 h-3.5 text-green-500" />
+                                  ) : (
+                                    <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-5 text-right">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={pendingFurnitureDeletes[f._id]}
+                                  onClick={() => deleteFurniture(f._id)}
+                                  className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 h-7 w-7 p-0"
+                                >
+                                  {pendingFurnitureDeletes[f._id] ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
                                     <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                </td>
-                              </motion.tr>
-                            ))}
+                                  )}
+                                </Button>
+                              </td>
+                            </motion.tr>
+                          ))}
                         </tbody>
                       </table>
                     </motion.div>
@@ -1696,18 +1972,6 @@ export default function AdminDashboard() {
                           able to log in and access the Design Studio
                           immediately.
                         </p>
-
-                        {createMsg && (
-                          <div
-                            className={`p-3 mb-5 rounded-xl border text-sm ${
-                              createMsg.type === "success"
-                                ? "bg-green-50 border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-700/30 dark:text-green-400"
-                                : "bg-red-50 border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-700/30 dark:text-red-400"
-                            }`}
-                          >
-                            {createMsg.text}
-                          </div>
-                        )}
 
                         <form
                           onSubmit={handleCreateDesigner}
