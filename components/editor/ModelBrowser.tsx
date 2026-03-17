@@ -5,7 +5,15 @@ import { Canvas } from "@react-three/fiber";
 import { ContactShadows, Environment, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { useStore, FurnitureItem, RoomNode } from "@/store/useStore";
-import { Search, Plus, Loader2, Eye, X } from "lucide-react";
+import {
+  Search,
+  Plus,
+  Loader2,
+  Eye,
+  X,
+  ArrowUpDown,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isItemWithinRoom } from "@/lib/floorplan";
 import { toProxiedUrl } from "@/utils";
@@ -21,6 +29,9 @@ interface ModelEntry {
   modelPath?: string; // full S3 URL when textured
   textured?: boolean;
 }
+
+type SortField = "recommended" | "name" | "footprint" | "height";
+type SortDirection = "asc" | "desc";
 
 const CATEGORY_ORDER = [
   "Beds",
@@ -362,6 +373,10 @@ export const ModelBrowser = () => {
   const [models, setModels] = useState<ModelEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [previewModel, setPreviewModel] = useState<ModelEntry | null>(null);
+  const [sortField, setSortField] = useState<SortField>("recommended");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [texturedOnly, setTexturedOnly] = useState(false);
 
   useEffect(() => {
     async function fetchModels() {
@@ -380,15 +395,68 @@ export const ModelBrowser = () => {
     fetchModels();
   }, []);
 
+  const categories = useMemo(() => {
+    const seen = new Set(models.map((model) => model.category));
+    return [
+      ...CATEGORY_ORDER.filter((category) => seen.has(category)),
+      ...[...seen]
+        .filter((category) => !CATEGORY_ORDER.includes(category))
+        .sort(),
+    ];
+  }, [models]);
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    if (!q) return models;
-    return models.filter(
-      (m) =>
-        m.label.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q),
-    );
-  }, [search, models]);
+    return models.filter((m) => {
+      if (
+        q &&
+        !(
+          m.label.toLowerCase().includes(q) ||
+          m.category.toLowerCase().includes(q)
+        )
+      ) {
+        return false;
+      }
+
+      if (selectedCategory !== "all" && m.category !== selectedCategory) {
+        return false;
+      }
+
+      if (texturedOnly && !m.textured) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [search, models, selectedCategory, texturedOnly]);
+
+  const compareModels = (a: ModelEntry, b: ModelEntry) => {
+    let result = 0;
+
+    if (sortField === "recommended") {
+      if (a.textured && !b.textured) result = -1;
+      if (!a.textured && b.textured) result = 1;
+      if (result === 0) result = a.label.localeCompare(b.label);
+    }
+
+    if (sortField === "name") {
+      result = a.label.localeCompare(b.label);
+    }
+
+    if (sortField === "footprint") {
+      result = a.width * a.depth - b.width * b.depth;
+    }
+
+    if (sortField === "height") {
+      result = a.height - b.height;
+    }
+
+    if (result === 0) {
+      result = a.label.localeCompare(b.label);
+    }
+
+    return sortDirection === "asc" ? result : -result;
+  };
 
   // Group by category, preserving CATEGORY_ORDER
   const grouped = useMemo(() => {
@@ -403,14 +471,9 @@ export const ModelBrowser = () => {
     ];
     return keys.map((cat) => ({
       cat,
-      items: map[cat].sort((a, b) => {
-        // Polyhaven PBR models first, then alphabetical
-        if (a.textured && !b.textured) return -1;
-        if (!a.textured && b.textured) return 1;
-        return a.label.localeCompare(b.label);
-      }),
+      items: map[cat].sort(compareModels),
     }));
-  }, [filtered]);
+  }, [filtered, sortDirection, sortField]);
 
   const handleAdd = (m: ModelEntry) => {
     const newItem = {
@@ -439,23 +502,111 @@ export const ModelBrowser = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-50 relative">
-      {/* Search */}
-      <div className="p-3 border-b border-slate-200 bg-white sticky top-0 z-10">
+    <div className="flex flex-col h-full bg-linear-to-b from-slate-100 via-slate-50 to-white relative">
+      <div className="p-3 border-b border-slate-200/90 bg-white/95 backdrop-blur sticky top-0 z-10 space-y-2.5">
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search models…"
+            placeholder="Search by model name or category"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 text-sm bg-slate-100 border border-slate-200 rounded-md outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
+            className="w-full pl-8 pr-9 py-2 text-sm bg-slate-100 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors"
           />
+          {search && (
+            <button
+              className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="relative">
+            <SlidersHorizontal className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as SortField)}
+              className="w-full appearance-none bg-slate-100 border border-slate-200 rounded-lg pl-8 pr-2 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              aria-label="Sort models by"
+            >
+              <option value="recommended">Recommended</option>
+              <option value="name">Name</option>
+              <option value="footprint">Footprint size</option>
+              <option value="height">Height</option>
+            </select>
+          </label>
+
+          <label className="relative">
+            <ArrowUpDown className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+            <select
+              value={sortDirection}
+              onChange={(e) =>
+                setSortDirection(e.target.value as SortDirection)
+              }
+              className="w-full appearance-none bg-slate-100 border border-slate-200 rounded-lg pl-8 pr-2 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              aria-label="Sort direction"
+            >
+              <option value="asc">Ascending</option>
+              <option value="desc">Descending</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={`h-7 px-2 text-xs border ${
+              selectedCategory === "all"
+                ? "border-blue-200 bg-blue-50 text-blue-700"
+                : "border-slate-200 bg-white text-slate-600 hover:text-slate-800"
+            }`}
+            onClick={() => setSelectedCategory("all")}
+          >
+            All
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={`h-7 px-2 text-xs border ${
+              texturedOnly
+                ? "border-violet-200 bg-violet-50 text-violet-700"
+                : "border-slate-200 bg-white text-slate-600 hover:text-slate-800"
+            }`}
+            onClick={() => setTexturedOnly((value) => !value)}
+          >
+            Textured only
+          </Button>
+
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="h-7 bg-white border border-slate-200 rounded-md px-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            aria-label="Filter by category"
+          >
+            <option value="all">All categories</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+
+          <span className="ml-auto text-[11px] font-semibold text-slate-500 px-2 py-1 rounded-md bg-slate-100 border border-slate-200">
+            {filtered.length} result{filtered.length === 1 ? "" : "s"}
+          </span>
         </div>
       </div>
 
       {/* Model list */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-4">
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-4">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48 space-y-3 text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
@@ -491,34 +642,54 @@ export const ModelBrowser = () => {
                   {items.map((m) => (
                     <div
                       key={m.file}
-                      className="bg-white border border-slate-200 rounded-lg px-3 py-2 hover:border-blue-300 hover:shadow-sm transition-all group"
+                      className="bg-white/95 border border-slate-200 rounded-lg px-3 py-2.5 hover:border-blue-300 hover:shadow-sm transition-all"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        {/* Color dot + name + PBR badge */}
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-sm shrink-0"
-                            style={{
-                              backgroundColor: m.textured
-                                ? "#7c3aed"
-                                : (CATEGORY_COLORS[m.category] ?? "#64748b"),
-                            }}
-                          />
-                          <span className="text-sm text-slate-700 truncate">
-                            {m.label}
-                          </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-sm shrink-0"
+                              style={{
+                                backgroundColor: m.textured
+                                  ? "#7c3aed"
+                                  : (CATEGORY_COLORS[m.category] ?? "#64748b"),
+                              }}
+                            />
+                            <span className="text-sm font-medium text-slate-800 truncate">
+                              {m.label}
+                            </span>
+                          </div>
+
+                          <div className="mt-1 text-[11px] text-slate-500">
+                            {m.width} x {m.depth} x {m.height} cm
+                          </div>
+
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                              {m.category}
+                            </span>
+
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200">
+                              {Math.round((m.width * m.depth) / 100)} dm2
+                            </span>
+
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                              H {m.height} cm
+                            </span>
+                          </div>
+
                           {m.textured && (
-                            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-violet-100 text-violet-600 border border-violet-200">
+                            <span className="inline-flex mt-1.5 shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-violet-100 text-violet-600 border border-violet-200">
                               PBR
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1 shrink-0">
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-slate-400 hover:text-violet-600 hover:bg-violet-50"
+                            className="h-7 w-7 text-slate-500 hover:text-violet-600 hover:bg-violet-50"
                             onClick={() => setPreviewModel(m)}
                             title={`Preview ${m.label}`}
                             aria-label={`Preview ${m.label}`}
@@ -530,7 +701,7 @@ export const ModelBrowser = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                            className="h-7 w-7 text-slate-500 hover:text-blue-600 hover:bg-blue-50"
                             onClick={() => handleAdd(m)}
                             title={`Add ${m.label} to room`}
                             aria-label={`Add ${m.label} to room`}
@@ -554,7 +725,7 @@ export const ModelBrowser = () => {
           onClick={() => setPreviewModel(null)}
         >
           <div
-            className="relative w-full max-w-[22rem] mt-1"
+            className="relative w-full max-w-88 mt-1"
             onClick={(e) => e.stopPropagation()}
           >
             <button

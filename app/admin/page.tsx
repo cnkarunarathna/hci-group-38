@@ -774,6 +774,13 @@ export default function AdminDashboard() {
       item.category.toLowerCase().includes(furnitureSearch.toLowerCase()),
   );
 
+  const furnitureStats = {
+    total: furniture.length,
+    available: furniture.filter((item) => item.isAvailable).length,
+    hidden: furniture.filter((item) => !item.isAvailable).length,
+    categories: new Set(furniture.map((item) => item.category)).size,
+  };
+
   /* ── loading / guard ── */
   if (status === "loading" || !session || session.user.role !== "admin") {
     return (
@@ -1406,21 +1413,67 @@ export default function AdminDashboard() {
                 >
                   <motion.div
                     variants={fadeUp}
-                    className="flex items-center justify-between flex-wrap gap-3"
+                    className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm"
                   >
-                    <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
-                      Furniture Configuration
-                    </h2>
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
+                    <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+                      <div>
+                        <p className="text-[11px] uppercase tracking-wider font-semibold text-orange-600 dark:text-orange-400">
+                          Asset Management
+                        </p>
+                        <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 mt-1">
+                          Furniture Model Studio
+                        </h2>
+                        <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                          Upload, classify, and control visibility of catalog
+                          models.
+                        </p>
+                      </div>
+                      <div className="relative w-full xl:w-72">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" />
                         <Input
                           placeholder="Search furniture…"
                           value={furnitureSearch}
                           onChange={(e) => setFurnitureSearch(e.target.value)}
-                          className="pl-9 w-64 h-9 text-sm"
+                          className="pl-9 h-9 text-sm"
                         />
                       </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+                      {[
+                        {
+                          label: "Total Models",
+                          value: furnitureStats.total,
+                          color: "text-zinc-700 dark:text-zinc-300",
+                        },
+                        {
+                          label: "Available",
+                          value: furnitureStats.available,
+                          color: "text-green-600 dark:text-green-400",
+                        },
+                        {
+                          label: "Hidden",
+                          value: furnitureStats.hidden,
+                          color: "text-amber-600 dark:text-amber-400",
+                        },
+                        {
+                          label: "Categories",
+                          value: furnitureStats.categories,
+                          color: "text-orange-600 dark:text-orange-400",
+                        },
+                      ].map((stat) => (
+                        <div
+                          key={stat.label}
+                          className="rounded-xl border border-zinc-200/70 dark:border-zinc-800/70 bg-zinc-50 dark:bg-zinc-950/50 px-3 py-3"
+                        >
+                          <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+                            {stat.label}
+                          </p>
+                          <p className={`text-lg font-bold mt-1 ${stat.color}`}>
+                            {stat.value}
+                          </p>
+                        </div>
+                      ))}
                     </div>
                   </motion.div>
 
@@ -1428,9 +1481,23 @@ export default function AdminDashboard() {
                     variants={fadeUp}
                     className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm"
                   >
-                    <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-4">
-                      Add New Model
-                    </h3>
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div>
+                        <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                          Add GLB Model
+                        </h3>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                          Upload a single GLB file and auto-detect base
+                          dimensions.
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] uppercase tracking-wider border-zinc-200 dark:border-zinc-700"
+                      >
+                        Direct Upload
+                      </Badge>
+                    </div>
                     <form onSubmit={handleAddFurniture} className="space-y-4">
                       {/* ── GLB File Drop Zone ── */}
                       <div
@@ -1639,6 +1706,26 @@ export default function AdminDashboard() {
                             </>
                           )}
                         </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setNewFurniture({
+                              label: "",
+                              category: "",
+                              width: 100,
+                              depth: 100,
+                              height: 100,
+                            });
+                            setGlbFile(null);
+                            setUploadError(null);
+                            if (fileInputRef.current)
+                              fileInputRef.current.value = "";
+                          }}
+                          className="h-8 w-full col-span-2 lg:col-span-1 text-xs"
+                        >
+                          Reset
+                        </Button>
                       </div>
                     </form>
                   </motion.div>
@@ -1647,15 +1734,23 @@ export default function AdminDashboard() {
                     variants={fadeUp}
                     className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm"
                   >
-                    <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-2">
-                      Add Polyhaven Textured Model
-                    </h3>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
-                      Upload the Polyhaven ZIP package directly. The server
-                      extracts .gltf, .bin and textures, uploads them to S3
-                      under models/&lt;slug&gt;/, then creates a textured
-                      furniture record.
-                    </p>
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                          Add Polyhaven Textured Model
+                        </h3>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                          Upload a Polyhaven ZIP package with textures and build
+                          a hosted textured model record.
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] uppercase tracking-wider border-zinc-200 dark:border-zinc-700"
+                      >
+                        Textured Pipeline
+                      </Badge>
+                    </div>
 
                     <form
                       onSubmit={handleAddPolyhavenFurniture}
@@ -1821,6 +1916,27 @@ export default function AdminDashboard() {
                             </>
                           )}
                         </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setPolyhavenZipFile(null);
+                            setPolyhavenError(null);
+                            setNewPolyhavenFurniture({
+                              label: "",
+                              category: "",
+                              slug: "",
+                              width: 100,
+                              depth: 100,
+                              height: 100,
+                            });
+                            if (polyhavenInputRef.current)
+                              polyhavenInputRef.current.value = "";
+                          }}
+                          className="h-8 w-full col-span-2 lg:col-span-1 text-xs"
+                        >
+                          Reset
+                        </Button>
                       </div>
                     </form>
                   </motion.div>
@@ -1839,6 +1955,10 @@ export default function AdminDashboard() {
                       variants={stagger}
                       className="rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm"
                     >
+                      <div className="px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-xs text-zinc-500">
+                        Showing {filteredFurniture.length} of {furniture.length}{" "}
+                        furniture models
+                      </div>
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50">
