@@ -30,8 +30,16 @@ import {
   XCircle,
   AlertCircle,
   Store,
+  Loader2,
 } from "lucide-react";
-import { useEffect, useState, useRef, useCallback } from "react";
+import {
+  useEffect,
+  useState,
+  useRef,
+  useCallback,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { ReadOnlyVisualizer } from "@/components/visualizer/ReadOnlyVisualizer";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -40,6 +48,7 @@ import {
   RoomNode,
   DoorOpening,
 } from "@/store/useStore";
+import { toast } from "sonner";
 
 import { LucideIcon } from "lucide-react";
 
@@ -130,6 +139,49 @@ const STATUS_STYLES: Record<
   },
 };
 
+type PendingItems = Record<string, boolean>;
+
+function setPendingItem(
+  setState: Dispatch<SetStateAction<PendingItems>>,
+  key: string,
+  isPending: boolean,
+) {
+  setState((prev) => {
+    if (isPending) {
+      return { ...prev, [key]: true };
+    }
+
+    const next = { ...prev };
+    delete next[key];
+    return next;
+  });
+}
+
+async function getApiMessage(response: Response, fallback: string) {
+  try {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (contentType.includes("application/json")) {
+      const data = (await response.json()) as {
+        message?: string;
+        error?: string;
+      };
+
+      if (typeof data.message === "string" && data.message.trim()) {
+        return data.message;
+      }
+
+      if (typeof data.error === "string" && data.error.trim()) {
+        return data.error;
+      }
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
 export default function CustomerDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -144,6 +196,9 @@ export default function CustomerDashboard() {
   const [collections, setCollections] = useState<Design[]>([]);
   const [loadingCollections, setLoadingCollections] = useState(true);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [pendingSaveToggles, setPendingSaveToggles] = useState<PendingItems>(
+    {},
+  );
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -166,8 +221,12 @@ export default function CustomerDashboard() {
     try {
       const res = await fetch("/api/designs?published=true");
       if (res.ok) setDesigns(await res.json());
+      else {
+        toast.error(await getApiMessage(res, "Failed to load designs."));
+      }
     } catch (err) {
       console.error("Failed to fetch designs:", err);
+      toast.error("Failed to load designs.");
     } finally {
       setLoadingDesigns(false);
     }
@@ -181,9 +240,14 @@ export default function CustomerDashboard() {
         const data: Design[] = await res.json();
         setCollections(data);
         setSavedIds(new Set(data.map((d) => d._id)));
+      } else {
+        toast.error(
+          await getApiMessage(res, "Failed to load your collections."),
+        );
       }
     } catch (err) {
       console.error("Failed to fetch collections:", err);
+      toast.error("Failed to load your collections.");
     } finally {
       setLoadingCollections(false);
     }
@@ -194,8 +258,14 @@ export default function CustomerDashboard() {
     try {
       const res = await fetch("/api/users/orders");
       if (res.ok) setOrders(await res.json());
+      else {
+        toast.error(
+          await getApiMessage(res, "Failed to load payment history."),
+        );
+      }
     } catch (err) {
       console.error("Failed to fetch orders:", err);
+      toast.error("Failed to load payment history.");
     } finally {
       setLoadingOrders(false);
     }
@@ -211,30 +281,64 @@ export default function CustomerDashboard() {
 
   /* ── collection actions ── */
   const toggleSave = async (designId: string) => {
+    if (pendingSaveToggles[designId]) return;
+
     const isSaved = savedIds.has(designId);
+    const design = designs.find((d) => d._id === designId);
+    const label = design?.name || "Design";
+    const toastId = `customer-save-${designId}`;
+
+    setPendingItem(setPendingSaveToggles, designId, true);
+    toast.loading(
+      `${isSaved ? "Removing" : "Saving"} ${label} ${
+        isSaved ? "from" : "to"
+      } collection...`,
+      { id: toastId },
+    );
+
     try {
       if (isSaved) {
-        await fetch(`/api/users/collections?designId=${designId}`, {
+        const res = await fetch(`/api/users/collections?designId=${designId}`, {
           method: "DELETE",
         });
+        if (!res.ok) {
+          throw new Error(
+            await getApiMessage(res, "Failed to remove from collection."),
+          );
+        }
+
         setSavedIds((prev) => {
           const next = new Set(prev);
           next.delete(designId);
           return next;
         });
         setCollections((prev) => prev.filter((d) => d._id !== designId));
+        toast.success(`${label} removed from your collection.`, {
+          id: toastId,
+        });
       } else {
-        await fetch("/api/users/collections", {
+        const res = await fetch("/api/users/collections", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ designId }),
         });
+        if (!res.ok) {
+          throw new Error(
+            await getApiMessage(res, "Failed to save to collection."),
+          );
+        }
+
         setSavedIds((prev) => new Set(prev).add(designId));
-        const design = designs.find((d) => d._id === designId);
         if (design) setCollections((prev) => [design, ...prev]);
+        toast.success(`${label} saved to your collection.`, { id: toastId });
       }
     } catch (err) {
       console.error("Failed to toggle save:", err);
+      toast.error((err as Error).message || "Failed to update collection.", {
+        id: toastId,
+      });
+    } finally {
+      setPendingItem(setPendingSaveToggles, designId, false);
     }
   };
 
@@ -538,6 +642,7 @@ export default function CustomerDashboard() {
                             key={design._id}
                             design={design}
                             isSaved={savedIds.has(design._id)}
+                            isSaving={Boolean(pendingSaveToggles[design._id])}
                             onToggleSave={toggleSave}
                             onPreview={setPreviewDesign}
                             onCheckout={(id) =>
@@ -622,6 +727,7 @@ export default function CustomerDashboard() {
                           <DesignCard
                             design={design}
                             isSaved={savedIds.has(design._id)}
+                            isSaving={Boolean(pendingSaveToggles[design._id])}
                             onToggleSave={toggleSave}
                             onPreview={setPreviewDesign}
                             onCheckout={(id) =>
@@ -662,6 +768,7 @@ export default function CustomerDashboard() {
                           <DesignCard
                             design={design}
                             isSaved={true}
+                            isSaving={Boolean(pendingSaveToggles[design._id])}
                             onToggleSave={toggleSave}
                             onPreview={setPreviewDesign}
                             onCheckout={(id) =>
@@ -777,12 +884,14 @@ export default function CustomerDashboard() {
 function DesignCard({
   design,
   isSaved,
+  isSaving,
   onToggleSave,
   onPreview,
   onCheckout,
 }: {
   design: Design;
   isSaved: boolean;
+  isSaving: boolean;
   onToggleSave: (id: string) => void;
   onPreview: (d: Design) => void;
   onCheckout: (id: string) => void;
@@ -823,12 +932,15 @@ function DesignCard({
               e.stopPropagation();
               onToggleSave(design._id);
             }}
+            disabled={isSaving}
             aria-label={
               isSaved ? "Remove from collection" : "Save to collection"
             }
-            className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 border border-zinc-200/50 dark:border-zinc-700/50 backdrop-blur-sm hover:scale-110 transition-transform"
+            className="absolute top-3 right-3 z-20 p-2 rounded-full bg-white/90 dark:bg-zinc-800/90 border border-zinc-200/50 dark:border-zinc-700/50 backdrop-blur-sm hover:scale-110 transition-transform disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
           >
-            {isSaved ? (
+            {isSaving ? (
+              <Loader2 className="w-4 h-4 text-zinc-500 animate-spin" />
+            ) : isSaved ? (
               <BookmarkCheck className="w-4 h-4 text-orange-500" />
             ) : (
               <Bookmark className="w-4 h-4 text-zinc-400" />
