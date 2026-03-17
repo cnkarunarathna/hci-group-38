@@ -10,6 +10,12 @@ Modern room-planning platform for creating 2D layouts, previewing them in 3D, pu
 
 > **Note:** For a detailed breakdown of the final implemented features, algorithms, and technical architecture, please refer to the [Final Implementation Document](FINAL_IMPLEMENTATION.md).
 
+## Used Technologies 
+
+<p align="left">
+	<img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,threejs,nodejs,mongodb,aws" alt="Next.js, React, TypeScript, Tailwind CSS, Three.js, Node.js, MongoDB, AWS" />
+</p>
+
 ## Design Resources
 
 Use the links below to explore the project design system and architecture planning workspace.
@@ -63,20 +69,16 @@ This coursework project for PUSL3122 (HCI, Computer Graphics and Visualisation, 
 
 ## Tech Stack
 
-| Layer | Tools |
-| --- | --- |
-| Frontend | Next.js App Router, React 19, TypeScript, Tailwind CSS |
-| 3D | Three.js, @react-three/fiber, @react-three/drei |
-| Backend | Next.js API routes, NextAuth credentials provider |
-| Data | MongoDB + Mongoose |
-| State/Form | Zustand, React Hook Form, Zod |
-| Integrations | AWS S3 (assets), PayHere Sandbox (payments) |
+| Layer | Tools | Visual |
+| --- | --- | --- |
+| Frontend | Next.js App Router, React 19, TypeScript, Tailwind CSS | ![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js&logoColor=white) ![React](https://img.shields.io/badge/React-149eca?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind-06b6d4?logo=tailwindcss&logoColor=white) |
+| 3D | Three.js, @react-three/fiber, @react-three/drei | ![Three.js](https://img.shields.io/badge/Three.js-000000?logo=three.js&logoColor=white) ![React Three Fiber](https://img.shields.io/badge/React%20Three%20Fiber-149eca?logo=react&logoColor=white) ![Drei](https://img.shields.io/badge/Drei-111827?logo=react&logoColor=white) |
+| Backend | Next.js API routes, NextAuth credentials provider | ![Next.js API](https://img.shields.io/badge/Next.js%20API-black?logo=next.js&logoColor=white) ![NextAuth](https://img.shields.io/badge/NextAuth-111827?logo=auth0&logoColor=white) |
+| Data | MongoDB + Mongoose | ![MongoDB](https://img.shields.io/badge/MongoDB-47a248?logo=mongodb&logoColor=white) ![Mongoose](https://img.shields.io/badge/Mongoose-880000?logo=mongoose&logoColor=white) |
+| State/Form | Zustand, React Hook Form, Zod | ![Zustand](https://img.shields.io/badge/Zustand-6b4f2a?logo=redux&logoColor=white) ![React Hook Form](https://img.shields.io/badge/React%20Hook%20Form-ec5990?logo=reacthookform&logoColor=white) ![Zod](https://img.shields.io/badge/Zod-3e67b1?logo=zod&logoColor=white) |
+| Integrations | AWS S3 (assets), PayHere Sandbox (payments) | ![AWS S3](https://img.shields.io/badge/AWS%20S3-ff9900?logo=amazons3&logoColor=white) ![PayHere](https://img.shields.io/badge/PayHere-Sandbox-0f766e?logo=googlepay&logoColor=white) |
 
-## Used Technologies (Icons)
 
-<p align="left">
-	<img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,threejs,nodejs,mongodb,aws" alt="Next.js, React, TypeScript, Tailwind CSS, Three.js, Node.js, MongoDB, AWS" />
-</p>
 
 
 ## User Roles
