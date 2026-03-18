@@ -21,6 +21,7 @@ import { Sofa, Loader2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 export default function LoginPage() {
+  const isDevelopment = process.env.NODE_ENV !== "production";
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
@@ -208,6 +209,17 @@ export default function LoginPage() {
                   )}
                 </Button>
               </form>
+
+              {isDevelopment && (
+                <div className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <p className="font-medium">Dev test logins:</p>
+                  <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                    <li>Designer: designer@example.com / designer123</li>
+                    <li>Admin: admin@example.com / admin123</li>
+                    <li>Customer: customer@example.com / customer123</li>
+                  </ul>
+                </div>
+              )}
             </CardContent>
             <CardFooter className="flex flex-col space-y-4 pt-4 border-t border-zinc-200/60 dark:border-zinc-800/60 mt-6">
               <p className="text-center text-sm text-zinc-500 dark:text-zinc-400 w-full">
