@@ -196,14 +196,14 @@ This project was designed and implemented by **HCI Group 38** for the PUSL3122 c
 
 ### Member Contributions
 
-| Name                          | Role               | Key Contributions                                        |
-| ----------------------------- | ------------------ | -------------------------------------------------------- |
-| Sethunga Karunarathna         | Frontend / 3D      | 2D-3D editor workflow, UI implementation                 |
-| Katiyapa Manohara             | Backend / API      | Auth, role-based APIs, MongoDB integration               |
-| Koswaththa Liyanage           | Integrations       | S3 asset pipeline, PayHere payment flow                  |
-| Wickramasinghe Wickramasinghe | QA / Documentation | Testing, validation, final report and demos              |
-| Mathugamage Gunawardana       | UX / Research      | User flows, interaction design, usability alignment      |
-| Warnamanna Bandara            | DevOps / Support   | Deployment setup, environment configuration, maintenance |
+| Name                          | Role                                                        | Responsibility                                                                                         |
+| ----------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Sethunga Karunarathna         | Team Lead / Graphics Implementation                         | Led project coordination; implemented the 2D/3D design canvas and designer dashboard features.         |
+| Katiyapa Manohara             | Full-Stack Developer / Canvas & Customer Related Interfaces | Contributed to canvas interaction features and implemented customer dashboard functionality.           |
+| Koswaththa Liyanage           | Backend Developer / Authentication & Marketplace Features   | Implemented user authentication/authorization and the public marketplace module.                       |
+| Wickramasinghe Wickramasinghe | Full-Stack Developer / Admin Related Features               | Developed the admin dashboard for managing users, designs, and furniture catalog.                      |
+| Mathugamage Gunawardana       | Feature Developer / Design Customization for Customers      | Implemented design customization features for customers to interact with published designs.            |
+| Warnamanna Bandara            | UI/UX and Frontend Developer / Requirement Gathering        | Implemented room size configuration, developed the landing page, and supported requirements gathering. |
 
 ## Credits
 
