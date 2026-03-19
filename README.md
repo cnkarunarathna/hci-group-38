@@ -22,6 +22,7 @@ Use the links below to explore the project design system and architecture planni
 
 [![Figma Design](https://img.shields.io/badge/Figma-Design%20File-1abcfe?logo=figma&logoColor=white)](https://www.figma.com/design/XsB0gXhFwtq8uURVaNTHQZ/HCI?node-id=0-1&t=wq2KFqbkan1eZaSC-1)
 [![Eraser Workspace](https://img.shields.io/badge/Eraser-Architecture%20Workspace-0f172a?logo=bookstack&logoColor=white)](https://app.eraser.io/workspace/dnT3LuvRwGXCs23g7ZEi?origin=share)
+[![Project Demo Video](https://img.shields.io/badge/Demo-Project%20Demo%20Video-0a66c2?logo=microsoftsharepoint&logoColor=white)](https://liveplymouthac-my.sharepoint.com/personal/10953478_students_plymouth_ac_uk/_layouts/15/stream.aspx?id=%2Fpersonal%2F10953478%5Fstudents%5Fplymouth%5Fac%5Fuk%2FDocuments%2F3rd%20year%2FPUSL3122%5FGroup%5F38%2FPUSL3122%5FGroup%5F38%5FVideo%2Emp4&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&ga=1)
 
 ## Product Gallery
 
